@@ -3,7 +3,7 @@ const multer = require('multer');
 const EmergencyReport = require('../models/EmergencyReport');
 const Ambulance = require('../models/Ambulance');
 const { uploadEmergencyImage } = require('../services/cloudinary.service');
-const { emitEmergencyCreated, emitEmergencyUpdated } = require('../services/socket.service');
+const { emitEmergencyCreated, emitEmergencyUpdated, emitEmergencyDeleted } = require('../services/socket.service');
 const { sendNotification } = require('../utils/notify');
 const { ok } = require('../utils/response');
 const asyncHandler = require('../utils/asyncHandler');
@@ -374,4 +374,42 @@ router.post(
   })
 );
 
+/**
+ * DELETE /api/emergencies/:id
+ * Delete an emergency incident report from the Care Map
+ */
+router.delete(
+  '/:id',
+  optionalAuth,
+  asyncHandler(async (req, res) => {
+    const report = await EmergencyReport.findOne({
+      $or: [{ id: req.params.id }, { _id: req.params.id.match(/^[0-9a-fA-F]{24}$/) ? req.params.id : null }],
+    });
+    if (!report) {
+      throw new ApiError(404, 'NOT_FOUND', 'Emergency report not found.');
+    }
+
+    const reportId = report.id || report._id.toString();
+    const ambulanceId = report.ambulanceId;
+
+    // Free ambulance back to available if assigned
+    if (ambulanceId) {
+      await Ambulance.findOneAndUpdate(
+        { $or: [{ id: ambulanceId }, { _id: ambulanceId.match(/^[0-9a-fA-F]{24}$/) ? ambulanceId : null }] },
+        { status: 'available' }
+      ).catch(() => {});
+    }
+
+    await EmergencyReport.deleteOne({ _id: report._id });
+
+    console.log(`[Emergency] Deleted report ${reportId}`);
+
+    // Real-time broadcast of deletion to all map clients
+    emitEmergencyDeleted(reportId);
+
+    return ok(res, { deleted: true, id: reportId });
+  })
+);
+
 module.exports = router;
+

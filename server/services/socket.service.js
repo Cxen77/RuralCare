@@ -89,9 +89,24 @@ function emitEmergencyUpdated(emergency) {
   }
 }
 
+/**
+ * Broadcast deletion of an emergency incident
+ * @param {string} emergencyId 
+ */
+function emitEmergencyDeleted(emergencyId) {
+  if (!io) return;
+  io.emit('emergency:deleted', {
+    emergencyId,
+    id: emergencyId,
+    timestamp: new Date().toISOString(),
+  });
+}
+
 module.exports = {
   initSocket,
   getIO,
   emitEmergencyCreated,
   emitEmergencyUpdated,
+  emitEmergencyDeleted,
 };
+
