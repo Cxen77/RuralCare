@@ -10,7 +10,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, Modal, TouchableOpacity, Animated, Dimensions, Platform,
+  View, Text, StyleSheet, Modal, TouchableOpacity, Animated, Easing, Dimensions, Platform,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { getCallingEngine, CallState, CallType } from '../../services/communication/WebRTCCallingEngine';
@@ -41,6 +41,52 @@ export const CallModal: React.FC<CallModalProps> = ({
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pulse1Scale = useRef(new Animated.Value(1)).current;
+  const pulse1Opacity = useRef(new Animated.Value(0.45)).current;
+  const pulse2Scale = useRef(new Animated.Value(1)).current;
+  const pulse2Opacity = useRef(new Animated.Value(0.28)).current;
+  const avBreath = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!visible) return;
+    const useNative = Platform.OS !== 'web';
+    const r1 = Animated.loop(
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(pulse1Scale, { toValue: 1.8, duration: 1500, easing: Easing.out(Easing.ease), useNativeDriver: useNative }),
+          Animated.timing(pulse1Scale, { toValue: 1, duration: 0, useNativeDriver: useNative }),
+        ]),
+        Animated.sequence([
+          Animated.timing(pulse1Opacity, { toValue: 0, duration: 1500, easing: Easing.out(Easing.ease), useNativeDriver: useNative }),
+          Animated.timing(pulse1Opacity, { toValue: 0.45, duration: 0, useNativeDriver: useNative }),
+        ]),
+      ])
+    );
+    const r2 = Animated.loop(
+      Animated.parallel([
+        Animated.sequence([
+          Animated.delay(580),
+          Animated.timing(pulse2Scale, { toValue: 2.1, duration: 1700, easing: Easing.out(Easing.ease), useNativeDriver: useNative }),
+          Animated.timing(pulse2Scale, { toValue: 1, duration: 0, useNativeDriver: useNative }),
+        ]),
+        Animated.sequence([
+          Animated.delay(580),
+          Animated.timing(pulse2Opacity, { toValue: 0, duration: 1700, easing: Easing.out(Easing.ease), useNativeDriver: useNative }),
+          Animated.timing(pulse2Opacity, { toValue: 0.28, duration: 0, useNativeDriver: useNative }),
+        ]),
+      ])
+    );
+    const br = Animated.loop(
+      Animated.sequence([
+        Animated.timing(avBreath, { toValue: 1.06, duration: 850, easing: Easing.inOut(Easing.ease), useNativeDriver: useNative }),
+        Animated.timing(avBreath, { toValue: 0.97, duration: 850, easing: Easing.inOut(Easing.ease), useNativeDriver: useNative }),
+      ])
+    );
+    r1.start();
+    r2.start();
+    br.start();
+    return () => { r1.stop(); r2.stop(); br.stop(); };
+  }, [visible, pulse1Scale, pulse1Opacity, pulse2Scale, pulse2Opacity, avBreath]);
 
   useEffect(() => {
     if (!visible) {
@@ -156,8 +202,12 @@ export const CallModal: React.FC<CallModalProps> = ({
     return (
       <View style={styles.voiceBg}>
         <View style={styles.voiceGradient}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{avatarLetter}</Text>
+          <View style={{ width: 170, height: 170, alignItems: 'center', justifyContent: 'center' }}>
+            <Animated.View style={{ position: 'absolute', width: 104, height: 104, borderRadius: 52, borderWidth: 2, borderColor: '#2DD4BF', backgroundColor: 'rgba(13, 148, 136, 0.16)', transform: [{ scale: pulse2Scale }], opacity: pulse2Opacity }} />
+            <Animated.View style={{ position: 'absolute', width: 104, height: 104, borderRadius: 52, borderWidth: 2, borderColor: '#34D399', backgroundColor: 'rgba(52, 211, 153, 0.16)', transform: [{ scale: pulse1Scale }], opacity: pulse1Opacity }} />
+            <Animated.View style={[styles.avatar, { transform: [{ scale: avBreath }] }]}>
+              <Text style={styles.avatarText}>{avatarLetter}</Text>
+            </Animated.View>
           </View>
           <Text style={styles.voiceName}>{cleanPeerName}</Text>
           <Text style={styles.voiceStatus}>{getStatusText()}</Text>

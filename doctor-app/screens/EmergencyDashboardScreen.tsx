@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { ShieldCheck, MapPin, Navigation, CheckCircle2, Trash2, Ambulance, AlertTriangle } from 'lucide-react-native';
+import { EmergencyLiveMap } from '../components/maps/EmergencyLiveMap';
 import { io } from 'socket.io-client/dist/socket.io.js';
 import { Colors, Radii, Spacing, Shadows } from '../constants/theme';
 import { api } from '../services/api';
@@ -88,6 +89,36 @@ export const EmergencyDashboardScreen: React.FC = () => {
   const [incidents, setIncidents] = useState<IncidentReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'all' | 'reported' | 'verified' | 'dispatched' | 'resolved'>('all');
+  const [selectedMapIncident, setSelectedMapIncident] = useState<IncidentReport | null>(null);
+  const [routeCoords, setRouteCoords] = useState<[number, number][] | null>(null);
+  const [routeIncidentId, setRouteIncidentId] = useState<string | null>(null);
+  const doctorCoords = { lat: 25.9856, lng: 85.2281 };
+
+  const handleToggleRoute = async (incident: IncidentReport) => {
+    const incId = incident.id || incident._id || '';
+    if (routeIncidentId === incId && routeCoords) {
+      setRouteCoords(null);
+      setRouteIncidentId(null);
+      return;
+    }
+    setSelectedMapIncident(incident);
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${doctorCoords.lng},${doctorCoords.lat};${incident.longitude},${incident.latitude}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const coords = data?.routes?.[0]?.geometry?.coordinates;
+      if (Array.isArray(coords) && coords.length > 1) {
+        setRouteCoords(coords);
+        setRouteIncidentId(incId);
+      } else {
+        setRouteCoords([[doctorCoords.lng, doctorCoords.lat], [incident.longitude, incident.latitude]]);
+        setRouteIncidentId(incId);
+      }
+    } catch {
+      setRouteCoords([[doctorCoords.lng, doctorCoords.lat], [incident.longitude, incident.latitude]]);
+      setRouteIncidentId(incId);
+    }
+  };
 
   // Dispatch Modal State
   const [dispatchModalVisible, setDispatchModalVisible] = useState(false);
@@ -330,6 +361,19 @@ export const EmergencyDashboardScreen: React.FC = () => {
         </View>
       </View>
 
+      {/* Live Emergency Map */}
+      <EmergencyLiveMap
+        incidents={filteredIncidents}
+        doctorLat={doctorCoords.lat}
+        doctorLng={doctorCoords.lng}
+        selectedIncident={selectedMapIncident}
+        routeCoords={routeCoords}
+        onSelectIncident={(inc) => setSelectedMapIncident(inc as IncidentReport | null)}
+        onShowRoute={(inc) => handleToggleRoute(inc as IncidentReport)}
+        onOpenDirections={openDirections}
+        height={240}
+      />
+
       {/* Filter Tabs */}
       <View style={styles.tabScrollWrap}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScroll}>
@@ -443,6 +487,17 @@ export const EmergencyDashboardScreen: React.FC = () => {
 
                 {/* Status and Action Buttons */}
                 <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    style={styles.mapBtn}
+                    onPress={() => handleToggleRoute(incident)}
+                    activeOpacity={0.75}
+                  >
+                    <MapPin size={14} color={Colors.primary} strokeWidth={1.85} />
+                    <Text style={[styles.mapBtnText, { color: Colors.primary }]}>
+                      {routeIncidentId === incId && routeCoords ? 'Hide Route' : 'Show Route'}
+                    </Text>
+                  </TouchableOpacity>
+
                   <TouchableOpacity
                     style={styles.mapBtn}
                     onPress={() => openDirections(incident.latitude, incident.longitude)}
