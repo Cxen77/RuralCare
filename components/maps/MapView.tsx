@@ -89,6 +89,26 @@ const HospitalPin: React.FC = () => (
   </View>
 );
 
+const EMERGENCY_COLORS: Record<string, string> = {
+  reported: '#DC2626',
+  verified: '#D97706',
+  dispatched: '#0284C7',
+  resolved: '#16A34A',
+};
+
+const EmergencyPin: React.FC<{ status?: string }> = ({ status = 'reported' }) => {
+  const color = EMERGENCY_COLORS[status] || '#DC2626';
+  return (
+    <View style={markerStyles.emergencyWrap}>
+      <View style={[markerStyles.emergencyRing, { borderColor: color, backgroundColor: `${color}26` }]} />
+      <View style={[markerStyles.emergencyOuter, { backgroundColor: color }]}>
+        <View style={markerStyles.emergencyBangBar} />
+        <View style={markerStyles.emergencyBangDot} />
+      </View>
+    </View>
+  );
+};
+
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export const MapView: React.FC<MapViewProps> = ({
@@ -286,6 +306,27 @@ export const MapView: React.FC<MapViewProps> = ({
                   style={markerStyles.touchable}
                 >
                   <PharmacyPin />
+                </View>
+              </MapLibreGL.MarkerView>
+            ))}
+
+        {/* Emergency markers */}
+        {!draggableMarker &&
+          markers
+            .filter(m => m.type === 'emergency')
+            .map(marker => (
+              <MapLibreGL.MarkerView
+                key={marker.id}
+                id={`marker-${marker.id}`}
+                coordinate={[marker.longitude, marker.latitude]}
+                anchor={{ x: 0.5, y: 0.5 }}
+              >
+                <View
+                  onStartShouldSetResponder={() => true}
+                  onResponderRelease={() => onMarkerPress?.(marker.id)}
+                  style={markerStyles.touchable}
+                >
+                  <EmergencyPin status={marker.emergencyStatus} />
                 </View>
               </MapLibreGL.MarkerView>
             ))}
@@ -535,5 +576,50 @@ const markerStyles = StyleSheet.create({
         shadowRadius: 6,
       },
     }),
+  },
+  // Emergency pin
+  emergencyWrap: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emergencyRing: {
+    position: 'absolute',
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 2,
+  },
+  emergencyOuter: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({
+      android: { elevation: 8 },
+      ios: {
+        shadowColor: '#DC2626',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.5,
+        shadowRadius: 6,
+      },
+    }),
+  },
+  emergencyBangBar: {
+    width: 3,
+    height: 9,
+    borderRadius: 1.5,
+    backgroundColor: '#FFFFFF',
+    marginBottom: 2,
+  },
+  emergencyBangDot: {
+    width: 3.5,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: '#FFFFFF',
   },
 });
