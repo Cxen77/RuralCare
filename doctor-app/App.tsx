@@ -571,7 +571,7 @@ function DoctorApp() {
 
         {activeTab === 'rx' && <RxScreen prescriptions={prescriptions} />}
 
-        {activeTab === 'emergencies' && <EmergencyDashboardScreen />}
+        {activeTab === 'emergencies' && <EmergencyDashboardScreen doctorProfile={doctorProfile} />}
 
         {activeTab === 'profile' && (
           <ProfileScreen

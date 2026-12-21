@@ -85,14 +85,31 @@ const IncidentThumbItem: React.FC<{ url?: string; type?: string; onZoom: (url: s
   );
 };
 
-export const EmergencyDashboardScreen: React.FC = () => {
+interface EmergencyDashboardProps {
+  doctorProfile?: {
+    latitude?: number | null;
+    longitude?: number | null;
+    clinicAddress?: string;
+  } | null;
+}
+
+export const EmergencyDashboardScreen: React.FC<EmergencyDashboardProps> = ({ doctorProfile }) => {
   const [incidents, setIncidents] = useState<IncidentReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'all' | 'reported' | 'verified' | 'dispatched' | 'resolved'>('all');
   const [selectedMapIncident, setSelectedMapIncident] = useState<IncidentReport | null>(null);
   const [routeCoords, setRouteCoords] = useState<[number, number][] | null>(null);
   const [routeIncidentId, setRouteIncidentId] = useState<string | null>(null);
-  const doctorCoords = { lat: 25.9856, lng: 85.2281 };
+  const doctorCoords = {
+    lat:
+      doctorProfile?.latitude != null && Number.isFinite(Number(doctorProfile.latitude))
+        ? Number(doctorProfile.latitude)
+        : 25.9856,
+    lng:
+      doctorProfile?.longitude != null && Number.isFinite(Number(doctorProfile.longitude))
+        ? Number(doctorProfile.longitude)
+        : 85.2281,
+  };
 
   const handleToggleRoute = async (incident: IncidentReport) => {
     const incId = incident.id || incident._id || '';
@@ -343,24 +360,6 @@ export const EmergencyDashboardScreen: React.FC = () => {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Top Emergency KPI Strip */}
-      <View style={styles.kpiRow}>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiValue}>{criticalCount}</Text>
-          <Text style={styles.kpiLabel}>High Priority</Text>
-        </View>
-
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiValue}>{activeCount}</Text>
-          <Text style={styles.kpiLabel}>Active</Text>
-        </View>
-
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiValue}>{dispatchedCount}</Text>
-          <Text style={styles.kpiLabel}>Dispatched</Text>
-        </View>
-      </View>
-
       {/* Live Emergency Map */}
       <EmergencyLiveMap
         incidents={filteredIncidents}
