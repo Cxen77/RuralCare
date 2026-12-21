@@ -61,7 +61,7 @@ const STATE_META: Record<VoiceState, { color: string; glow: string; ring: string
     color: '#22D3EE',
     glow: 'rgba(34, 211, 238, 0.34)',
     ring: 'rgba(56, 189, 248, 0.45)',
-    label: 'Listening…',
+    label: 'Listening… speak now',
   },
   thinking: {
     color: '#818CF8',
@@ -76,6 +76,51 @@ const STATE_META: Record<VoiceState, { color: string; glow: string; ring: string
     label: 'Speaking…',
   },
 };
+
+const DIRECT_SARVAM_KEY = (process.env.EXPO_PUBLIC_SARVAM_API_KEY || '').trim();
+
+async function sarvamDirectSTT(audioBlob: Blob, languageCode: string) {
+  const fd = new FormData();
+  fd.append('file', audioBlob, 'voice.webm');
+  fd.append('model', 'saaras:v3');
+  fd.append('language_code', languageCode || 'unknown');
+  const res = await fetch('https://api.sarvam.ai/speech-to-text', {
+    method: 'POST',
+    headers: { 'api-subscription-key': DIRECT_SARVAM_KEY },
+    body: fd,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error?.message || `Sarvam STT failed (${res.status})`);
+  return {
+    transcript: (data?.transcript || '').trim(),
+    languageCode: data?.language_code || (languageCode === 'hi-IN' ? 'hi-IN' : 'en-IN'),
+  };
+}
+
+async function sarvamDirectTTS(text: string, languageCode: string) {
+  const cleanText = String(text || '').replace(/[*_`#]/g, '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (!cleanText) return null;
+  const targetLang = ['hi-IN', 'en-IN', 'bn-IN', 'kn-IN', 'ml-IN', 'mr-IN', 'od-IN', 'pa-IN', 'ta-IN', 'te-IN', 'gu-IN'].includes(languageCode)
+    ? languageCode
+    : 'en-IN';
+  const res = await fetch('https://api.sarvam.ai/text-to-speech', {
+    method: 'POST',
+    headers: {
+      'api-subscription-key': DIRECT_SARVAM_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      text: cleanText,
+      target_language_code: targetLang,
+      speaker: 'shubh',
+      model: 'bulbul:v3',
+      pace: 1.0,
+    }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) return null;
+  return Array.isArray(data?.audios) && data.audios.length > 0 ? data.audios[0] : null;
+}
 
 export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
   visible,
@@ -98,6 +143,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
   const audioChunksRef = useRef<Blob[]>([]);
   const recognitionRef = useRef<any>(null);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+  const sarvamDisabledRef = useRef(false);
   const aliveRef = useRef(true);
 
   // Animations (Gemini Live breathing orb + ripple rings + waveform bars)
@@ -165,6 +211,7 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
     if (!visible) return;
     const isActive = voiceState === 'listening' || voiceState === 'speaking';
     const isThinking = voiceState === 'thinking';
+    const useNative = Platform.OS !== 'web';
 
     const coreLoop = Animated.loop(
       Animated.sequence([
@@ -172,13 +219,13 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
           toValue: isActive ? 1.14 : isThinking ? 1.08 : 1.04,
           duration: isActive ? 650 : isThinking ? 520 : 1800,
           easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
+          useNativeDriver: useNative,
         }),
         Animated.timing(coreScale, {
           toValue: isActive ? 0.94 : 0.97,
           duration: isActive ? 650 : isThinking ? 520 : 1800,
           easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
+          useNativeDriver: useNative,
         }),
       ])
     );
@@ -190,21 +237,21 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
             toValue: isActive ? 1.55 : isThinking ? 1.32 : 1.18,
             duration: isActive ? 1200 : isThinking ? 900 : 2400,
             easing: Easing.out(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
-          Animated.timing(ring1Scale, { toValue: 1, duration: 0, useNativeDriver: true }),
+          Animated.timing(ring1Scale, { toValue: 1, duration: 0, useNativeDriver: useNative }),
         ]),
         Animated.sequence([
           Animated.timing(ring1Opacity, {
             toValue: 0,
             duration: isActive ? 1200 : isThinking ? 900 : 2400,
             easing: Easing.out(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
           Animated.timing(ring1Opacity, {
             toValue: isActive ? 0.5 : 0.25,
             duration: 0,
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
         ]),
       ])
@@ -218,9 +265,9 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
             toValue: isActive ? 1.85 : isThinking ? 1.52 : 1.34,
             duration: isActive ? 1400 : isThinking ? 1050 : 2600,
             easing: Easing.out(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
-          Animated.timing(ring2Scale, { toValue: 1, duration: 0, useNativeDriver: true }),
+          Animated.timing(ring2Scale, { toValue: 1, duration: 0, useNativeDriver: useNative }),
         ]),
         Animated.sequence([
           Animated.delay(isActive ? 420 : 750),
@@ -228,12 +275,12 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
             toValue: 0,
             duration: isActive ? 1400 : isThinking ? 1050 : 2600,
             easing: Easing.out(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
           Animated.timing(ring2Opacity, {
             toValue: isActive ? 0.35 : 0.16,
             duration: 0,
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
         ]),
       ])
@@ -247,13 +294,13 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
             toValue: isActive ? 0.95 - Math.abs(i - 2) * 0.12 : isThinking ? 0.55 : 0.22,
             duration: isActive ? 290 + i * 35 : isThinking ? 420 : 1200,
             easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
           Animated.timing(anim, {
             toValue: isActive ? 0.24 : 0.18,
             duration: isActive ? 290 + i * 35 : isThinking ? 420 : 1200,
             easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
         ])
       )
@@ -280,7 +327,13 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(
-        text.replace(/[*_`#]/g, '').replace(/\s+/g, ' ').trim()
+        text
+          .replace(/\|[-: ]+\|/g, ' ')
+          .replace(/\|/g, ', ')
+          .replace(/[*_`#>-]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 480)
       );
       utter.lang = lang || 'en-IN';
       utter.rate = 1.0;
@@ -349,20 +402,38 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
         const json = await res.json().catch(() => null);
 
         if (!res.ok || !json?.success) {
-          // If Sarvam key isn't configured on Render yet and we have a transcript, fall back to /api/ai/chat + browser TTS
-          if (directTranscript) {
+          if (res.status === 503 || json?.error?.code === 'SARVAM_NOT_CONFIGURED') {
+            // Fall back directly to Sarvam AI APIs + Render /api/ai/chat (full live tools)
+            let resolvedTranscript = directTranscript || '';
+            let resolvedLang = languageCode === 'hi-IN' ? 'hi-IN' : 'en-IN';
+            if (!resolvedTranscript && audioBlob && DIRECT_SARVAM_KEY) {
+              const stt = await sarvamDirectSTT(audioBlob, languageCode);
+              resolvedTranscript = stt.transcript;
+              resolvedLang = stt.languageCode || resolvedLang;
+            }
+            if (!resolvedTranscript) {
+              sarvamDisabledRef.current = true;
+              throw new Error('Could not transcribe audio. Tap mic and try speaking again.');
+            }
             const chatRes = await apiClient.aiChat({
-              message: directTranscript,
+              message: resolvedTranscript,
               conversationId: conversationId || undefined,
               location: location || undefined,
               history: history.slice(-8),
             });
             const reply = chatRes?.message || 'I am here to help.';
             if (chatRes?.conversationId && onConversationId) onConversationId(chatRes.conversationId);
-            setTranscript(directTranscript);
+            setTranscript(resolvedTranscript);
             setReplyText(reply);
-            onTurnComplete?.({ transcript: directTranscript, reply, raw: chatRes });
-            speakWithBrowserFallback(reply, languageCode === 'hi-IN' ? 'hi-IN' : 'en-IN');
+            onTurnComplete?.({ transcript: resolvedTranscript, reply, raw: chatRes, detectedLanguage: resolvedLang });
+            if (DIRECT_SARVAM_KEY) {
+              const wavB64 = await sarvamDirectTTS(reply, resolvedLang).catch(() => null);
+              if (wavB64) {
+                playAudioReply(wavB64, reply, resolvedLang);
+                return;
+              }
+            }
+            speakWithBrowserFallback(reply, resolvedLang);
             return;
           }
           throw new Error(json?.error?.message || 'Voice processing failed. Please try again.');
@@ -460,10 +531,21 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
       return;
     }
 
-    // Prefer Sarvam AI audio capture when MediaRecorder is available; fallback to browser SpeechRecognition if needed
+    // On web, prefer SpeechRecognition for LIVE real-time transcript + auto end-of-speech detection
+    // (then send transcript to Render /api/ai/voice for AIService tools + Sarvam Bulbul v3 voice reply).
+    const SpeechRec =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+        : null;
+    if (SpeechRec) {
+      startBrowserSpeechRecognition();
+      return;
+    }
+
+    // Fallback to MediaRecorder -> Sarvam saaras:v3 STT (auto-stop after 8s so it never hangs)
     const hasMediaRecorder = typeof MediaRecorder !== 'undefined';
     if (!hasMediaRecorder) {
-      startBrowserSpeechRecognition();
+      setErrorMsg('Speech recognition is not supported on this browser.');
       return;
     }
 
@@ -494,9 +576,14 @@ export const VoiceAgentModal: React.FC<VoiceAgentModalProps> = ({
       setTranscript('');
       setVoiceState('listening');
       recorder.start();
+      setTimeout(() => {
+        if (mediaRecorderRef.current === recorder && recorder.state !== 'inactive') {
+          try { recorder.stop(); } catch {}
+        }
+      }, 8000);
     } catch {
-      // Fallback cleanly to browser SpeechRecognition
-      startBrowserSpeechRecognition();
+      setVoiceState('idle');
+      setErrorMsg('Microphone permission denied or unavailable. Please allow mic access.');
     }
   }, [stopAllAudio, sendVoiceTurn, startBrowserSpeechRecognition]);
 

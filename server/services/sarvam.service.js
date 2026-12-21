@@ -69,10 +69,12 @@ async function textToSpeech(text, languageCode = 'en-IN', speaker = 'shubh') {
   }
 
   const cleanText = String(text || '')
-    .replace(/[*_`#]/g, '')
+    .replace(/\|[-: ]+\|/g, ' ')
+    .replace(/\|/g, ', ')
+    .replace(/[*_`#>-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 500);
+    .slice(0, 480);
 
   if (!cleanText) {
     return { audioBase64: null };
