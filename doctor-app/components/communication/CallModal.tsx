@@ -43,7 +43,13 @@ export const CallModal: React.FC<CallModalProps> = ({
   const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      setCallState(null);
+      setLocalStream(null);
+      setRemoteStream(null);
+      setErrorMsg(null);
+      return;
+    }
     const unsubs: (() => void)[] = [];
     unsubs.push(engine.on('stateChange', (state: CallState) => setCallState({ ...state })));
     unsubs.push(engine.on('localStream', (stream: MediaStream) => setLocalStream(stream)));
@@ -52,6 +58,11 @@ export const CallModal: React.FC<CallModalProps> = ({
     unsubs.push(engine.on('ended', () => { setTimeout(() => onClose(), 500); }));
     unsubs.push(engine.on('declined', () => { setErrorMsg('Call was declined'); setTimeout(() => onClose(), 2000); }));
     unsubs.push(engine.on('missed', () => { setErrorMsg('No answer'); setTimeout(() => onClose(), 2000); }));
+    // Hydrate any already-acquired streams so nothing is missed on mount
+    const existingLocal = engine.getLocalStream();
+    if (existingLocal) setLocalStream(existingLocal);
+    const existingRemote = engine.getRemoteStream();
+    if (existingRemote) setRemoteStream(existingRemote);
     // If the engine already has a call, hydrate state; otherwise initiate new call
     if (engine.currentCall) {
       setCallState({ ...engine.currentCall });
@@ -61,15 +72,20 @@ export const CallModal: React.FC<CallModalProps> = ({
     return () => { unsubs.forEach((u) => u()); };
   }, [visible]);
 
+  const isConnected = callState?.status === 'connected';
+  const isVideo = callState?.callType === 'video';
+
   useEffect(() => {
     if (Platform.OS === 'web' && localVideoRef.current && localStream) {
       localVideoRef.current.srcObject = localStream;
+      localVideoRef.current.play?.().catch(() => {});
     }
-  }, [localStream]);
+  }, [localStream, isVideo, visible]);
 
   useEffect(() => {
     if (Platform.OS === 'web' && remoteAudioRef.current && remoteStream) {
       remoteAudioRef.current.srcObject = remoteStream;
+      remoteAudioRef.current.muted = false;
       remoteAudioRef.current.play().catch((err) => {
         console.warn('[CallModal] Auto-play audio failed:', err);
       });
@@ -80,7 +96,7 @@ export const CallModal: React.FC<CallModalProps> = ({
         console.warn('[CallModal] Auto-play video failed:', err);
       });
     }
-  }, [remoteStream]);
+  }, [remoteStream, isVideo, visible]);
 
   const resetControlsTimer = useCallback(() => {
     setShowControls(true);
@@ -133,9 +149,6 @@ export const CallModal: React.FC<CallModalProps> = ({
       default: return 'Starting call…';
     }
   };
-
-  const isConnected = callState?.status === 'connected';
-  const isVideo = callState?.callType === 'video';
 
   const renderVoiceBackground = () => {
     const nameWithoutDr = cleanPeerName.replace(/^Dr\.?\s*/i, '');

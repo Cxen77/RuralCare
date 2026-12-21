@@ -64,7 +64,6 @@ export const Button: React.FC<ButtonProps> = ({
         !block && styles.inline,
         v.border && styles.bordered,
         v.border && { borderColor: v.border },
-        variant === 'primary' && Shadows.md,
         disabled && styles.disabledShadow,
         style,
       ]}
@@ -91,7 +90,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   label: {
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: 0.1,
   },
   disabledShadow: {

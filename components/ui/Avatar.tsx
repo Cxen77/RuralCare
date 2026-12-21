@@ -28,9 +28,9 @@ export const Avatar: React.FC<AvatarProps> = ({
   icon = 'person',
   size = 42,
   online = false,
-  borderColor = Colors.primaryFixedDim,
-  bgColor = Colors.primaryLight,
-  iconColor = Colors.primary,
+  borderColor = Colors.outlineLight,
+  bgColor = Colors.surfaceContainerLow,
+  iconColor = Colors.secondary,
 }) => {
   const [imgError, setImgError] = useState(false);
   const showImage = Boolean(uri) && !imgError;
@@ -89,13 +89,13 @@ export const Avatar: React.FC<AvatarProps> = ({
 
 const styles = StyleSheet.create({
   image: {
-    borderWidth: 2,
+    borderWidth: 1,
     resizeMode: 'cover',
   },
   fallback: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    borderWidth: 1,
   },
   initials: {
     fontWeight: '700',

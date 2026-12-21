@@ -11,8 +11,10 @@ import {
   TextInput,
   Alert,
   Linking,
+  Platform,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { ShieldCheck } from 'lucide-react-native';
 import { io } from 'socket.io-client/dist/socket.io.js';
 import { Colors, Radii, Spacing, Shadows } from '../constants/theme';
 import { api } from '../services/api';
@@ -46,9 +48,40 @@ export interface IncidentReport {
 }
 
 const SEVERITY_COLORS = {
-  critical: { bg: '#FEF2F2', text: '#DC2626', border: '#FECACA' },
-  high: { bg: '#FFF7ED', text: '#EA580C', border: '#FED7AA' },
-  moderate: { bg: '#FFFBEB', text: '#D97706', border: '#FDE68A' },
+  critical: { bg: '#F1F5F9', text: '#1E293B', border: '#CBD5E1' },
+  high: { bg: '#FFFBEB', text: '#B45309', border: '#FDE68A' },
+  moderate: { bg: '#F8FAFC', text: '#475569', border: '#E2E8F0' },
+};
+
+const IncidentThumbItem: React.FC<{ url?: string; type?: string; onZoom: (url: string) => void }> = ({ url, type, onZoom }) => {
+  const [hasError, setHasError] = useState(false);
+  const iconName = type === 'road_accident' ? 'car-crash' : type === 'fire' ? 'local-fire-department' : 'local-hospital';
+
+  if (!url || hasError) {
+    return (
+      <View style={styles.thumbFallback}>
+        <MaterialIcons name={iconName as any} size={24} color="#00685F" />
+        <Text style={styles.thumbFallbackText}>INCIDENT</Text>
+      </View>
+    );
+  }
+
+  return (
+    <TouchableOpacity
+      onPress={() => onZoom(url)}
+      activeOpacity={0.85}
+      style={styles.thumbWrap}
+    >
+      <Image
+        source={{ uri: url }}
+        style={styles.thumb}
+        onError={() => setHasError(true)}
+      />
+      <View style={styles.zoomPill}>
+        <MaterialIcons name="zoom-in" size={14} color="#FFFFFF" />
+      </View>
+    </TouchableOpacity>
+  );
 };
 
 export const EmergencyDashboardScreen: React.FC = () => {
@@ -88,7 +121,7 @@ export const EmergencyDashboardScreen: React.FC = () => {
     fetchIncidents();
 
     // Connect to real-time Socket.IO
-    const API_URL = 'http://localhost:4000';
+    const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://ruralcare-api-d6c9.onrender.com';
     const socket = io(API_URL, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
@@ -110,6 +143,13 @@ export const EmergencyDashboardScreen: React.FC = () => {
 
     socket.on('emergency:updated', (updated: IncidentReport) => {
       setIncidents((prev) => prev.map((i) => ((i.id || i._id) === (updated.id || updated._id) ? updated : i)));
+    });
+
+    socket.on('emergency:deleted', (payload: any) => {
+      const targetId = payload?.id || payload?.emergencyId;
+      if (targetId) {
+        setIncidents((prev) => prev.filter((i) => (i.id || i._id) !== targetId));
+      }
     });
 
     return () => {
@@ -219,6 +259,42 @@ export const EmergencyDashboardScreen: React.FC = () => {
         })();
   };
 
+  const handleDeleteIncident = (incident: IncidentReport) => {
+    const incId = incident.id || incident._id;
+    if (!incId) return;
+
+    const doDelete = async () => {
+      try {
+        setActionLoading(true);
+        await api.delete(`/emergencies/${incId}`);
+        setIncidents((prev) => prev.filter((i) => (i.id || i._id) !== incId));
+        Alert.alert('Report Deleted', 'Emergency report removed from the Care Map.');
+      } catch (err: any) {
+        Alert.alert('Error', err.message || 'Failed to delete emergency report.');
+      } finally {
+        setActionLoading(false);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(
+        'Are you sure you want to permanently delete this emergency incident report? It will be removed from the Care Map.'
+      );
+      if (confirmed) {
+        doDelete();
+      }
+    } else {
+      Alert.alert(
+        'Delete Emergency Report',
+        'Are you sure you want to delete this emergency report from the Care Map?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Delete', style: 'destructive', onPress: doDelete },
+        ]
+      );
+    }
+  };
+
   const openDirections = (lat: number, lng: number) => {
     const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
     Linking.openURL(url).catch(() => {});
@@ -238,19 +314,19 @@ export const EmergencyDashboardScreen: React.FC = () => {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Top Emergency KPI Strip */}
       <View style={styles.kpiRow}>
-        <View style={[styles.kpiCard, { borderColor: '#FECACA', backgroundColor: '#FEF2F2' }]}>
-          <Text style={[styles.kpiValue, { color: '#DC2626' }]}>{criticalCount}</Text>
-          <Text style={[styles.kpiLabel, { color: '#991B1B' }]}>Critical Alerts</Text>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiValue}>{criticalCount}</Text>
+          <Text style={styles.kpiLabel}>High Priority</Text>
         </View>
 
-        <View style={[styles.kpiCard, { borderColor: '#FED7AA', backgroundColor: '#FFF7ED' }]}>
-          <Text style={[styles.kpiValue, { color: '#EA580C' }]}>{activeCount}</Text>
-          <Text style={[styles.kpiLabel, { color: '#9A3412' }]}>Active Emergencies</Text>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiValue}>{activeCount}</Text>
+          <Text style={styles.kpiLabel}>Active</Text>
         </View>
 
-        <View style={[styles.kpiCard, { borderColor: '#BFDBFE', backgroundColor: '#EFF6FF' }]}>
-          <Text style={[styles.kpiValue, { color: '#2563EB' }]}>{dispatchedCount}</Text>
-          <Text style={[styles.kpiLabel, { color: '#1E40AF' }]}>Ambulances Dispatched</Text>
+        <View style={styles.kpiCard}>
+          <Text style={styles.kpiValue}>{dispatchedCount}</Text>
+          <Text style={styles.kpiLabel}>Dispatched</Text>
         </View>
       </View>
 
@@ -264,10 +340,10 @@ export const EmergencyDashboardScreen: React.FC = () => {
                 key={tab}
                 style={[styles.filterTab, isSelected && styles.filterTabActive]}
                 onPress={() => setStatusFilter(tab)}
-                activeOpacity={0.8}
+                activeOpacity={0.7}
               >
                 <Text style={[styles.filterTabText, isSelected && styles.filterTabTextActive]}>
-                  {tab === 'all' ? 'All Incidents' : tab.toUpperCase()}
+                  {tab === 'all' ? 'All' : tab.charAt(0).toUpperCase() + tab.slice(1)}
                 </Text>
               </TouchableOpacity>
             );
@@ -283,7 +359,9 @@ export const EmergencyDashboardScreen: React.FC = () => {
         </View>
       ) : filteredIncidents.length === 0 ? (
         <View style={styles.emptyCard}>
-          <MaterialIcons name="check-circle" size={48} color="#059669" />
+          <View style={styles.emptyIconWrap}>
+            <ShieldCheck size={28} color={Colors.onSurfaceVariant} strokeWidth={1.6} />
+          </View>
           <Text style={styles.emptyTitle}>No Incidents Reported</Text>
           <Text style={styles.emptySub}>
             Care Map monitoring is active. You will be alerted immediately if a citizen reports an emergency.
@@ -299,7 +377,7 @@ export const EmergencyDashboardScreen: React.FC = () => {
                 {/* Header: Type, Severity, Time */}
                 <View style={styles.incidentHead}>
                   <View style={styles.incidentTypeWrap}>
-                    <MaterialIcons name="emergency" size={18} color="#DC2626" />
+                    <MaterialIcons name="local-hospital" size={18} color="#00685F" />
                     <Text style={styles.incidentTypeName}>
                       {incident.emergencyType.replace(/_/g, ' ').toUpperCase()}
                     </Text>
@@ -314,20 +392,11 @@ export const EmergencyDashboardScreen: React.FC = () => {
 
                 {/* Main Content: Photo Thumbnail + Details */}
                 <View style={styles.incidentBody}>
-                  {incident.imageUrl ? (
-                    <TouchableOpacity
-                      onPress={() => setZoomedImage(incident.imageUrl)}
-                      activeOpacity={0.85}
-                      style={styles.thumbWrap}
-                    >
-                      {/* eslint-disable-next-line @typescript-eslint/ban-ts-comment */}
-                      {/* @ts-ignore */}
-                      <Image source={{ uri: incident.imageUrl }} style={styles.thumb} />
-                      <View style={styles.zoomPill}>
-                        <MaterialIcons name="zoom-in" size={14} color="#FFFFFF" />
-                      </View>
-                    </TouchableOpacity>
-                  ) : null}
+                  <IncidentThumbItem
+                    url={incident.imageUrl}
+                    type={incident.emergencyType}
+                    onZoom={setZoomedImage}
+                  />
 
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={styles.incidentAddress} numberOfLines={2}>
@@ -422,6 +491,17 @@ export const EmergencyDashboardScreen: React.FC = () => {
                       <Text style={styles.resolvedBadgeText}>Resolved</Text>
                     </View>
                   )}
+
+                  <TouchableOpacity
+                    style={styles.deleteIncidentBtn}
+                    onPress={() => handleDeleteIncident(incident)}
+                    disabled={actionLoading}
+                    activeOpacity={0.8}
+                    accessibilityLabel="Delete report"
+                  >
+                    <MaterialIcons name="delete-outline" size={16} color="#64748B" />
+                    <Text style={styles.deleteIncidentBtnText}>Delete</Text>
+                  </TouchableOpacity>
                 </View>
               </View>
             );
@@ -553,47 +633,47 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: Radii.md,
     borderWidth: 1,
+    borderColor: Colors.outlineLight,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadows.sm,
   },
   kpiValue: {
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
+    color: Colors.onSurface,
   },
   kpiLabel: {
-    fontSize: 10.5,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
     marginTop: 2,
     textAlign: 'center',
   },
   tabScrollWrap: {
-    marginHorizontal: -Spacing.md,
-    paddingHorizontal: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.outlineLight,
   },
   tabScroll: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 18,
   },
   filterTab: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: Radii.full,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    paddingVertical: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
   filterTabActive: {
-    backgroundColor: '#DC2626',
-    borderColor: '#DC2626',
+    borderBottomColor: Colors.primary,
   },
   filterTabText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '500',
     color: '#64748B',
   },
   filterTabTextActive: {
-    color: '#FFFFFF',
+    color: Colors.onSurface,
+    fontWeight: '600',
   },
   centerBox: {
     padding: 40,
@@ -604,26 +684,36 @@ const styles = StyleSheet.create({
   centerText: {
     fontSize: 13,
     color: '#64748B',
-    fontWeight: '600',
+    fontWeight: '500',
   },
   emptyCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: Radii.lg,
-    padding: 32,
+    borderRadius: Radii.md,
+    padding: 36,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    ...Shadows.sm,
+    borderColor: Colors.outlineLight,
+  },
+  emptyIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: Colors.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: Colors.outlineLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontSize: 15.5,
+    fontWeight: '600',
+    color: Colors.onSurface,
   },
   emptySub: {
-    fontSize: 12,
+    fontSize: 12.5,
     color: '#64748B',
     textAlign: 'center',
     maxWidth: 280,
@@ -634,12 +724,11 @@ const styles = StyleSheet.create({
   },
   incidentCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: Radii.lg,
+    borderRadius: Radii.md,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: Colors.outlineLight,
     gap: 12,
-    ...Shadows.sm,
   },
   incidentHead: {
     flexDirection: 'row',
@@ -761,7 +850,7 @@ const styles = StyleSheet.create({
     borderColor: '#FED7AA',
   },
   verifyBtnText: {
-    color: '#EA580C',
+    color: '#B45309',
     fontSize: 11.5,
     fontWeight: '700',
   },
@@ -772,7 +861,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: Radii.sm,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#00685F',
     ...Shadows.sm,
   },
   dispatchBtnText: {
@@ -823,7 +912,41 @@ const styles = StyleSheet.create({
   resolvedBadgeText: {
     color: '#059669',
     fontSize: 11.5,
-    fontWeight: '800',
+    fontWeight: '700',
+  },
+  deleteIncidentBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radii.sm,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginLeft: 'auto',
+  },
+  deleteIncidentBtnText: {
+    color: '#64748B',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  thumbFallback: {
+    width: 90,
+    height: 75,
+    borderRadius: Radii.md,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  thumbFallbackText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: 0.5,
   },
   modalOverlay: {
     flex: 1,

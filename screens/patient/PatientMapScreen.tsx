@@ -32,7 +32,7 @@ import {
   buildHospitalMarkers,
 } from '../../services/location/mapData';
 import { io } from 'socket.io-client';
-import { API_BASE_URL } from '../../services/apiClient';
+import { apiClient, API_BASE_URL } from '../../services/apiClient';
 import { ReportEmergencyModal } from '../../components/emergency/ReportEmergencyModal';
 import { EmergencyDetailSheet, EmergencyData } from '../../components/emergency/EmergencyDetailSheet';
 import { CommunityNotificationToast } from '../../components/emergency/CommunityNotificationToast';
@@ -78,6 +78,7 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
   const [driving, setDriving] = useState<{ distanceKm: number; durationMin: number } | null>(null);
   const [drivingLoading, setDrivingLoading] = useState(false);
   const [route, setRoute] = useState<MapRoute | null>(null);
+  const routeDoctorIdRef = useRef<string | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [routeError, setRouteError] = useState(false);
 
@@ -208,7 +209,10 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
   // Resolve driving distance for the selected doctor (cached, on-demand)
   useEffect(() => {
     setDriving(null);
-    setRoute(null);
+    if (selectedDoctor && routeDoctorIdRef.current && routeDoctorIdRef.current !== selectedDoctor.id) {
+      setRoute(null);
+      routeDoctorIdRef.current = null;
+    }
     setRouteError(false);
     if (!selectedDoctor || !patient) return;
     if (
@@ -241,7 +245,7 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
     let alive = true;
     const fetchNearby = async () => {
       try {
-        const API_URL = API_BASE_URL || 'https://ruralcare-sia2.onrender.com';
+        const API_URL = API_BASE_URL || 'https://ruralcare-api-d6c9.onrender.com';
         const lat = patient?.latitude || center.lat || 26.7606;
         const lng = patient?.longitude || center.lng || 83.3732;
         const res = await fetch(`${API_URL}/api/emergencies/nearby?lat=${lat}&lng=${lng}&radiusKm=50`);
@@ -259,7 +263,7 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
 
   // Connect to Socket.IO for real-time emergency events
   useEffect(() => {
-    const API_URL = API_BASE_URL || 'https://ruralcare-sia2.onrender.com';
+    const API_URL = API_BASE_URL || 'https://ruralcare-api-d6c9.onrender.com';
     const socket = io(API_URL, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
@@ -279,10 +283,31 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
       setSelectedEmergency(prev => (prev && (prev.id || prev._id) === (updatedEmg.id || updatedEmg._id)) ? updatedEmg : prev);
     });
 
+    socket.on('emergency:deleted', (payload: any) => {
+      const targetId = payload?.id || payload?.emergencyId;
+      if (targetId) {
+        setEmergencies(prev => prev.filter(e => (e.id || e._id) !== targetId));
+        setSelectedEmergency(prev => (prev && (prev.id || prev._id) === targetId ? null : prev));
+        setIncomingAlert(prev => (prev && (prev.id || prev._id) === targetId ? null : prev));
+      }
+    });
+
     return () => {
       socket.disconnect();
     };
   }, [patient?.id]);
+
+  const handleDeleteEmergency = async (emergencyId: string) => {
+    try {
+      await apiClient.deleteEmergency(emergencyId);
+      setEmergencies(prev => prev.filter(e => (e.id || e._id) !== emergencyId));
+      setSelectedEmergency(null);
+      Alert.alert('Report Deleted', 'The live emergency incident has been removed from the Care Map.');
+    } catch (err: any) {
+      Alert.alert('Delete Failed', err.message || 'Could not delete emergency report.');
+      throw err;
+    }
+  };
 
   const handleMarkerPress = useCallback(
     (id: string) => {
@@ -370,8 +395,10 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
 
   const handleShowRoute = async () => {
     if (!selectedDoctor || !patient) return;
-    if (route) {
+    if (route && routeDoctorIdRef.current === selectedDoctor.id) {
       setRoute(null);
+      routeDoctorIdRef.current = null;
+      setSelectedDoctorId(null);
       return;
     }
     if (
@@ -391,7 +418,77 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
     );
     setRouteLoading(false);
     if (coords) {
+      routeDoctorIdRef.current = selectedDoctor.id;
       setRoute({ coordinates: coords, distanceKm: driving?.distanceKm, durationMin: driving?.durationMin });
+      setSelectedDoctorId(null);
+    } else {
+      setRouteError(true);
+    }
+  };
+
+  const handleShowHospitalRoute = async () => {
+    if (!selectedHospital || !patient) return;
+    const hKey = `hospital-${selectedHospital.id}`;
+    if (route && routeDoctorIdRef.current === hKey) {
+      setRoute(null);
+      routeDoctorIdRef.current = null;
+      setSelectedHospitalId(null);
+      return;
+    }
+    if (
+      !isValidCoordinate(patient.latitude, patient.longitude) ||
+      !isValidCoordinate(selectedHospital.latitude, selectedHospital.longitude)
+    ) {
+      setRouteError(true);
+      return;
+    }
+    setRouteLoading(true);
+    setRouteError(false);
+    const coords = await fetchRouteGeometry(
+      patient.latitude as number,
+      patient.longitude as number,
+      selectedHospital.latitude as number,
+      selectedHospital.longitude as number
+    );
+    setRouteLoading(false);
+    if (coords) {
+      routeDoctorIdRef.current = hKey;
+      setRoute({ coordinates: coords });
+      setSelectedHospitalId(null);
+    } else {
+      setRouteError(true);
+    }
+  };
+
+  const handleShowPharmacyRoute = async () => {
+    if (!selectedPharmacy || !patient) return;
+    const pKey = `pharmacy-${selectedPharmacy.id}`;
+    if (route && routeDoctorIdRef.current === pKey) {
+      setRoute(null);
+      routeDoctorIdRef.current = null;
+      setSelectedPharmacyId(null);
+      return;
+    }
+    if (
+      !isValidCoordinate(patient.latitude, patient.longitude) ||
+      !isValidCoordinate(selectedPharmacy.latitude, selectedPharmacy.longitude)
+    ) {
+      setRouteError(true);
+      return;
+    }
+    setRouteLoading(true);
+    setRouteError(false);
+    const coords = await fetchRouteGeometry(
+      patient.latitude as number,
+      patient.longitude as number,
+      selectedPharmacy.latitude as number,
+      selectedPharmacy.longitude as number
+    );
+    setRouteLoading(false);
+    if (coords) {
+      routeDoctorIdRef.current = pKey;
+      setRoute({ coordinates: coords });
+      setSelectedPharmacyId(null);
     } else {
       setRouteError(true);
     }
@@ -568,7 +665,9 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
                 ) : (
                   <MaterialIcons name="route" size={16} color={Colors.primary} />
                 )}
-                <Text style={styles.secondaryBtnText}>{route ? 'Hide route' : 'Show route'}</Text>
+                <Text style={styles.secondaryBtnText}>
+                  {route && routeDoctorIdRef.current === selectedDoctor.id ? 'Hide route' : 'Show route'}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -580,6 +679,7 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
                       selectedDoctor.longitude as number,
                       `${selectedDoctor.clinicName} - ${selectedDoctor.name}`
                     );
+                    setSelectedDoctorId(null);
                   } else {
                     Alert.alert('No map coordinates', 'This doctor has no saved map location yet.');
                   }
@@ -594,14 +694,15 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
               {selectedDoctor.isAvailable && (
                 <TouchableOpacity
                   style={styles.primaryBtn}
-                  onPress={() =>
+                  onPress={() => {
                     onOpenBooking(
                       selectedDoctor.id,
                       selectedDoctor.name,
                       selectedDoctor.specialty,
                       selectedDoctor.clinicName
-                    )
-                  }
+                    );
+                    setSelectedDoctorId(null);
+                  }}
                   activeOpacity={0.85}
                   accessibilityLabel={`Book appointment with ${selectedDoctor.name}`}
                 >
@@ -651,6 +752,23 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
 
             <View style={styles.actionsRow}>
               <TouchableOpacity
+                style={styles.secondaryBtn}
+                onPress={handleShowPharmacyRoute}
+                disabled={routeLoading}
+                activeOpacity={0.8}
+                accessibilityLabel="Toggle route preview to pharmacy"
+              >
+                {routeLoading ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <MaterialIcons name="route" size={16} color={Colors.primary} />
+                )}
+                <Text style={styles.secondaryBtnText}>
+                  {route && routeDoctorIdRef.current === `pharmacy-${selectedPharmacy.id}` ? 'Hide route' : 'Show route'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
                 style={[styles.primaryBtn, { backgroundColor: '#059669' }]}
                 onPress={() => {
                   if (isValidCoordinate(selectedPharmacy.latitude, selectedPharmacy.longitude)) {
@@ -659,6 +777,7 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
                       selectedPharmacy.longitude as number,
                       selectedPharmacy.name
                     );
+                    setSelectedPharmacyId(null);
                   } else {
                     Alert.alert('No map coordinates', 'This pharmacy has no saved map location yet.');
                   }
@@ -667,7 +786,7 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
                 accessibilityLabel="Get directions to the pharmacy"
               >
                 <MaterialIcons name="directions" size={16} color={Colors.white} />
-                <Text style={styles.primaryBtnText}>Directions to Pharmacy</Text>
+                <Text style={styles.primaryBtnText}>Directions</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -718,6 +837,23 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
 
             <View style={styles.actionsRow}>
               <TouchableOpacity
+                style={styles.secondaryBtn}
+                onPress={handleShowHospitalRoute}
+                disabled={routeLoading}
+                activeOpacity={0.8}
+                accessibilityLabel="Toggle route preview to hospital"
+              >
+                {routeLoading ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <MaterialIcons name="route" size={16} color={Colors.primary} />
+                )}
+                <Text style={styles.secondaryBtnText}>
+                  {route && routeDoctorIdRef.current === `hospital-${selectedHospital.id}` ? 'Hide route' : 'Show route'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
                 style={[styles.primaryBtn, { flex: 1, backgroundColor: '#00685f' }]}
                 onPress={() => {
                   if (isValidCoordinate(selectedHospital.latitude, selectedHospital.longitude)) {
@@ -726,6 +862,7 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
                       selectedHospital.longitude as number,
                       selectedHospital.name
                     );
+                    setSelectedHospitalId(null);
                   } else {
                     Alert.alert('No map coordinates', 'This hospital has no saved map location yet.');
                   }
@@ -743,6 +880,7 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
                   onPress={() => {
                     const tel = (selectedHospital as any).emergencyHelpline || selectedHospital.phone || '108';
                     Linking.openURL(`tel:${tel}`);
+                    setSelectedHospitalId(null);
                   }}
                   activeOpacity={0.85}
                 >
@@ -810,6 +948,7 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
       <EmergencyDetailSheet
         emergency={selectedEmergency}
         onClose={() => setSelectedEmergency(null)}
+        onDelete={handleDeleteEmergency}
         userCoords={patient ? { latitude: patient.latitude, longitude: patient.longitude } : { latitude: center.lat, longitude: center.lng }}
       />
     </View>

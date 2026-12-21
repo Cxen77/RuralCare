@@ -18,7 +18,7 @@
       "autoIncrement": true,
       "environment": "production",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://ruralcare-sia2.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://ruralcare-api-d6c9.onrender.com"
       },
       "android": {
         "buildType": "apk"

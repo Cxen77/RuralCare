@@ -139,7 +139,7 @@ export const AppointmentChatModal: React.FC<AppointmentChatModalProps> = ({
               showsVerticalScrollIndicator={false}
             >
               {messages.map(msg => {
-                const isMe = msg.senderId === currentUserId;
+                const isMe = (!!currentUserId && msg.senderId === currentUserId) || msg.senderRole === 'PATIENT';
                 return (
                   <View key={msg.id} style={[styles.msgRow, isMe ? styles.msgRowMe : styles.msgRowOther]}>
                     {!isMe && (

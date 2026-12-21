@@ -554,8 +554,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceContainerLow,
     padding: 10,
     borderRadius: Radii.md,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.primary,
+    borderWidth: 1,
+    borderColor: Colors.outlineLight,
     gap: 4,
   },
   medDetailHeader: {

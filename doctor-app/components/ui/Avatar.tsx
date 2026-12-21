@@ -15,12 +15,7 @@ interface AvatarProps {
 }
 
 const AVATAR_PALETTES = [
-  { bg: '#E6F4F1', fg: '#087F8C', border: '#79D4E2' },
-  { bg: '#F0FDFA', fg: '#0D9488', border: '#99F6E4' },
-  { bg: '#EFFDFF', fg: '#00646F', border: '#95F1FF' },
-  { bg: '#E0F2F1', fg: '#00796B', border: '#80CBC4' },
-  { bg: '#EAFFF2', fg: '#00674A', border: '#A7F3D0' },
-  { bg: '#ECFEFF', fg: '#0891B2', border: '#67E8F9' },
+  { bg: Colors.surfaceContainerLow, fg: Colors.secondary, border: Colors.outlineLight },
 ];
 
 const getPaletteForName = (name?: string) => {
@@ -119,17 +114,17 @@ export const Avatar: React.FC<AvatarProps> = ({
 
 const styles = StyleSheet.create({
   image: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     resizeMode: 'cover',
   },
   fallback: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
+    borderWidth: 1,
   },
   initials: {
-    fontWeight: '700',
-    letterSpacing: -0.5,
+    fontWeight: '600',
+    letterSpacing: -0.3,
   },
   onlineBadge: {
     position: 'absolute',

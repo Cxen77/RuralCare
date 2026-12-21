@@ -472,6 +472,43 @@ body {
   }
 }
 
+/* ── 4 Cube KPI Summary Grid (4 side-by-side cubes) ── */
+.kpi-4-grid,
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 1100px) {
+  .kpi-4-grid,
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .kpi-4-grid,
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Dashboard Two-Column Grid Layout ── */
+.dashboard-grid-layout {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .dashboard-grid-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .kpi-card {
   background: var(--surface-white);
   border: 1px solid var(--outline-variant);
@@ -559,57 +596,84 @@ body {
   color: var(--on-surface);
 }
 
-/* ── Bed Capacity Meters (Stitch Green Progress Bars) ── */
+/* ── Bed Capacity Meters (Clean Clinical Design) ── */
 .bed-meter-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
   margin-bottom: 20px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
+  .bed-meter-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
   .bed-meter-grid {
     grid-template-columns: 1fr;
   }
 }
 
 .bed-box {
-  background: var(--background);
+  background: var(--surface-white);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
   padding: 18px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition: all 0.2s ease;
+}
+
+.bed-box:hover {
+  border-color: var(--primary-fixed-dim);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .bed-box-title-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.ward-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .bed-box-name {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--on-surface);
 }
 
 .bed-box-val {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
-  color: var(--primary);
+  color: var(--on-surface);
   letter-spacing: -0.5px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .progress-track {
   width: 100%;
-  height: 10px;
-  background: var(--surface-container-high);
+  height: 6px;
+  background: #f1f5f9;
   border-radius: var(--radius-full);
   overflow: hidden;
-  margin: 12px 0 14px;
+  margin: 10px 0;
 }
 
 .progress-fill-green {
@@ -620,56 +684,88 @@ body {
 }
 
 .progress-fill-green.alert {
-  background: var(--emergency-red);
+  background: #d97706;
 }
 
 .stepper-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
+  margin-top: 14px;
+}
+
+/* ── Resources Two Column Split ── */
+.resources-two-column-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (max-width: 1024px) {
+  .resources-two-column-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.resources-two-column-grid > .panel-white-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-bottom: 0;
 }
 
 /* ── Blood Bank Matrix ── */
 .blood-reserve-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .blood-reserve-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .blood-card-cell {
-  background: var(--background);
+  background: var(--surface-white);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
-  padding: 12px 6px;
+  padding: 12px 8px;
   text-align: center;
   transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .blood-card-cell:hover {
-  background: var(--surface-white);
-  border-color: var(--primary);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--primary-fixed-dim);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
 }
 
 .blood-card-cell.shortage {
-  border-color: var(--emergency-soft);
-  background: #fff8f8;
+  border-color: #cbd5e1;
+  background: var(--surface-white);
 }
 
 .blood-group-label {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
-  color: var(--primary);
+  color: var(--on-surface);
 }
 
 .blood-units-number {
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 800;
   color: var(--on-surface);
-  margin: 2px 0;
+  margin: 3px 0 1px;
 }
 
 .blood-card-cell.shortage .blood-units-number {
-  color: var(--emergency-red);
+  color: var(--on-surface);
 }
 
 /* ── Buttons (Clean Forest Teal & White) ── */
@@ -769,6 +865,74 @@ body {
   background: var(--emergency-soft);
   color: var(--emergency-red);
   border: 1px solid #fecaca;
+}
+
+.chip-slate {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.chip-navy {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.chip-indigo {
+  background: #eef2ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
+}
+
+/* ── Incident Care Card Modern Structured Styling ── */
+.incident-care-card {
+  background: var(--surface-white);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.incident-care-card:hover {
+  border-color: var(--primary-fixed-dim);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.incident-care-card.status-reported,
+.incident-care-card.status-dispatched,
+.incident-care-card.status-resolved {
+  border-left: 1px solid var(--outline-variant);
+}
+
+.incident-thumb-box {
+  width: 90px;
+  height: 74px;
+  border-radius: 8px;
+  background: var(--background);
+  border: 1px solid var(--outline-variant);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.incident-thumb-img {
+  width: 90px;
+  height: 74px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--outline-variant);
+  flex-shrink: 0;
 }
 
 /* ── Data Tables (Stitch Spec: High-legibility) ── */

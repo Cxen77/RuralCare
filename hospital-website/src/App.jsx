@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { api, usePoll } from './api.js';
+import { api, usePoll, API_BASE } from './api.js';
 import { io } from 'socket.io-client';
 import HospitalLocationPickerModal from './components/HospitalLocationPickerModal.jsx';
 
 const URGENCY = {
-  emergency: { chip: 'chip-red', label: 'Emergency Trauma' },
-  high: { chip: 'chip-red', label: 'Emergency Trauma' },
+  emergency: { chip: 'chip-slate', label: 'Emergency Trauma' },
+  high: { chip: 'chip-slate', label: 'Emergency Trauma' },
   priority: { chip: 'chip-amber', label: 'Priority Referral' },
   medium: { chip: 'chip-amber', label: 'Priority Referral' },
   routine: { chip: 'chip-teal', label: 'Routine Triage' },
@@ -110,7 +110,7 @@ export default function App({ user, onLogout }) {
       if (Array.isArray(data)) setCommunityIncidents(data);
     }).catch(() => {});
 
-    const socket = io('http://localhost:4000', {
+    const socket = io(API_BASE, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
     });
@@ -133,6 +133,14 @@ export default function App({ user, onLogout }) {
 
     socket.on('emergency:updated', (updated) => {
       setCommunityIncidents((prev) => prev.map((i) => ((i.id || i._id) === (updated.id || updated._id) ? updated : i)));
+    });
+
+    socket.on('emergency:deleted', (payload) => {
+      const targetId = payload?.id || payload?.emergencyId;
+      if (targetId) {
+        setCommunityIncidents((prev) => prev.filter((i) => (i.id || i._id) !== targetId));
+        setUrgentCommunityAlert((prev) => ((prev && (prev.id || prev._id) === targetId) ? null : prev));
+      }
     });
 
     return () => socket.disconnect();
@@ -177,6 +185,21 @@ export default function App({ user, onLogout }) {
       });
     } catch (err) {
       showToast(err.message || 'Failed to resolve incident');
+    }
+  };
+
+  const handleDeleteIncident = async (incident) => {
+    const incId = incident.id || incident._id;
+    if (!incId) return;
+    if (!window.confirm('Are you sure you want to permanently delete this live emergency report from the Care Map?')) {
+      return;
+    }
+    try {
+      await api.delete(`/emergencies/${incId}`);
+      setCommunityIncidents((prev) => prev.filter((i) => (i.id || i._id) !== incId));
+      showToast('Live emergency report deleted.');
+    } catch (err) {
+      showToast(err.message || 'Failed to delete emergency report');
     }
   };
 
@@ -709,25 +732,25 @@ export default function App({ user, onLogout }) {
         <main className="canvas-body">
           {urgentCommunityAlert && (
             <div style={{
-              background: 'linear-gradient(90deg, #dc2626, #b91c1c)',
-              color: '#fff',
+              background: '#0f172a',
+              border: '1px solid #1e293b',
+              color: '#f8fafc',
               padding: '12px 20px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 12,
-              boxShadow: '0 4px 12px rgba(220,38,38,0.3)',
+              boxShadow: '0 4px 12px rgba(15,23,42,0.15)',
               marginBottom: 16,
               borderRadius: 'var(--radius-md)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 13 }}>
-                <span className="material-symbols-outlined fill" style={{ fontSize: 22 }}>emergency</span>
-                <span>🚨 CITIZEN LIVE ACCIDENT REPORTED: {urgentCommunityAlert.emergencyType?.replace(/_/g, ' ').toUpperCase()} at {urgentCommunityAlert.address || 'GPS Coordinate Lock'}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600, fontSize: 13 }}>
+                <span className="material-symbols-outlined fill" style={{ fontSize: 20, color: 'var(--primary-fixed-dim)' }}>notifications_active</span>
+                <span>Community Care Map Incident: <strong style={{ color: '#ffffff' }}>{urgentCommunityAlert.emergencyType?.replace(/_/g, ' ').toUpperCase()}</strong> at {urgentCommunityAlert.address || 'GPS Coordinate Lock'}</span>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
-                  className="btn btn-sm"
-                  style={{ background: '#fff', color: '#dc2626', fontWeight: 800 }}
+                  className="btn btn-sm btn-primary"
                   onClick={() => {
                     setActiveNav('emergency');
                     setUrgentCommunityAlert(null);
@@ -748,254 +771,411 @@ export default function App({ user, onLogout }) {
           {/* ══════════════════════════════════════════════════════════════════
               VIEW 1: DASHBOARD OVERVIEW
              ══════════════════════════════════════════════════════════════════ */}
-          {activeNav === 'dashboard' && (
-            <>
-              <div className="page-heading-block">
-                <div>
-                  <h1 className="page-title">
-                    Welcome, {user?.name || hospital.name}
-                  </h1>
-                  <p className="page-subtitle">
-                    Live operational dashboard for {hospital.name} ({hospital.type || 'Hospital'}).
-                  </p>
-                </div>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${profileForm.acceptingEmergency ? 'btn-primary' : 'btn-danger'}`}
-                    onClick={handleToggleEmergencyAcceptance}
-                    title="Click to toggle emergency trauma reception status"
-                  >
-                    <span className="material-symbols-outlined fill" style={{ fontSize: 16 }}>
-                      {profileForm.acceptingEmergency ? 'check_circle' : 'do_not_disturb'}
-                    </span>
-                    {profileForm.acceptingEmergency ? '24×7 Emergency Active' : 'Emergency Divert'}
-                  </button>
-                </div>
-              </div>
+          {activeNav === 'dashboard' && (() => {
+            const wardConfig = [
+              { key: 'general', title: 'General Ward', subtitle: 'Inpatient Care', icon: 'hotel', defaultTotal: 20 },
+              { key: 'icu', title: 'ICU & Critical Care', subtitle: 'Intensive Monitoring', icon: 'monitor_heart', defaultTotal: 5 },
+              { key: 'emergency', title: 'Emergency Trauma Bay', subtitle: 'Immediate Resuscitation', icon: 'emergency', defaultTotal: 10 },
+              { key: 'ventilator', title: 'Ventilator / Life Support', subtitle: 'Advanced Respiratory', icon: 'air', defaultTotal: 5 },
+            ];
 
-              {/* Bento KPI Summary Grid */}
-              <div className="kpi-bento-grid">
-                <div className="kpi-card" onClick={() => setActiveNav('referrals')} style={{ cursor: 'pointer' }}>
-                  <div className="kpi-card-head">
-                    <span className="kpi-title">Incoming Referrals</span>
-                    <div className="kpi-icon-wrap">
-                      <span className="material-symbols-outlined">clinical_notes</span>
-                    </div>
-                  </div>
+            const totalCapacitySum = wardConfig.reduce((acc, w) => acc + (hospital.totalBeds?.[w.key] ?? w.defaultTotal), 0);
+            const totalAvailableBeds = wardConfig.reduce((acc, w) => acc + (hospital.beds?.[w.key] ?? 0), 0);
+            const totalOccupiedBeds = Math.max(0, totalCapacitySum - totalAvailableBeds);
+            const overallOccupancyRate = totalCapacitySum > 0 ? Math.round((totalOccupiedBeds / totalCapacitySum) * 100) : 0;
+            const totalBloodUnits = DEFAULT_BLOOD_GROUPS.reduce((acc, g) => acc + (hospital.blood?.[g] ?? 0), 0);
+            const lowBloodCount = DEFAULT_BLOOD_GROUPS.filter(g => (hospital.blood?.[g] ?? 0) <= 2).length;
+            const activeIncidents = communityIncidents.filter(i => i.status !== 'resolved');
+
+            return (
+              <>
+                <div className="page-heading-block">
                   <div>
-                    <div className="kpi-value">{referralList.length}</div>
-                    <div className="kpi-footer-sub">
-                      <span style={{ color: pendingReferrals.length > 0 ? 'var(--warning-amber)' : 'inherit', fontWeight: 700 }}>
-                        {pendingReferrals.length} awaiting response
+                    <h1 className="page-title">
+                      Welcome, {user?.name || hospital.name}
+                    </h1>
+                    <p className="page-subtitle">
+                      Executive operational command console for {hospital.name} ({hospital.type || 'District Hospital'}).
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${profileForm.acceptingEmergency ? 'btn-primary' : 'btn-outline'}`}
+                      style={{ borderColor: profileForm.acceptingEmergency ? 'transparent' : 'var(--outline-variant)' }}
+                      onClick={handleToggleEmergencyAcceptance}
+                      title="Click to toggle emergency trauma reception status"
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+                        {profileForm.acceptingEmergency ? 'check_circle' : 'pause_circle'}
                       </span>
-                    </div>
+                      {profileForm.acceptingEmergency ? '24×7 Trauma Reception Active' : 'Trauma Reception Paused'}
+                    </button>
+                    <span className="chip chip-slate">
+                      <span className="material-symbols-outlined" style={{ fontSize: 14, marginRight: 4, verticalAlign: 'middle' }}>sync</span>
+                      Live MongoDB
+                    </span>
                   </div>
                 </div>
 
-                <div className="kpi-card" onClick={() => setActiveNav('beds')} style={{ cursor: 'pointer' }}>
-                  <div className="kpi-card-head">
-                    <span className="kpi-title">General Available Beds</span>
-                    <div className="kpi-icon-wrap">
-                      <span className="material-symbols-outlined">bed</span>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="kpi-value">{hospital.beds?.general ?? 0}</div>
-                    <div className="kpi-footer-sub">
-                      Total Capacity: {hospital.totalBeds?.general ?? 20} Beds
-                    </div>
-                  </div>
-                </div>
-
-                <div className="kpi-card" onClick={() => setActiveNav('beds')} style={{ cursor: 'pointer' }}>
-                  <div className="kpi-card-head">
-                    <span className="kpi-title">ICU & Critical Care</span>
-                    <div className={`kpi-icon-wrap ${(hospital.beds?.icu ?? 0) <= 2 ? 'alert' : ''}`}>
-                      <span className="material-symbols-outlined">vital_signs</span>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="kpi-value" style={{ color: (hospital.beds?.icu ?? 0) <= 2 ? 'var(--emergency-red)' : 'var(--on-surface)' }}>
-                      {hospital.beds?.icu ?? 0}
-                    </div>
-                    <div className="kpi-footer-sub">
-                      {(hospital.beds?.icu ?? 0) <= 2 ? (
-                        <span style={{ color: 'var(--emergency-red)', fontWeight: 700 }}>Critical Capacity</span>
-                      ) : (
-                        `Total Capacity: ${hospital.totalBeds?.icu ?? 5} Beds`
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="kpi-card" onClick={() => setActiveNav('beds')} style={{ cursor: 'pointer' }}>
-                  <div className="kpi-card-head">
-                    <span className="kpi-title">Emergency Trauma Beds</span>
-                    <div className="kpi-icon-wrap">
-                      <span className="material-symbols-outlined">emergency</span>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="kpi-value">{hospital.beds?.emergency ?? 0}</div>
-                    <div className="kpi-footer-sub">
-                      Total Capacity: {hospital.totalBeds?.emergency ?? 10} Beds
-                    </div>
-                  </div>
-                </div>
-
-                <div className="kpi-card" onClick={() => setActiveNav('emergency')} style={{ cursor: 'pointer' }}>
-                  <div className="kpi-card-head">
-                    <span className="kpi-title">108 Fleet Vehicles</span>
-                    <div className="kpi-icon-wrap">
-                      <span className="material-symbols-outlined">airport_shuttle</span>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="kpi-value">{availableAmbulances.length} Ready</div>
-                    <div className="kpi-footer-sub">
-                      {dispatchedAmbulances.length} in transit · {ambulanceList.length} total
-                    </div>
-                  </div>
-                </div>
-
-                <div className="kpi-card" onClick={() => setActiveNav('referrals')} style={{ cursor: 'pointer' }}>
-                  <div className="kpi-card-head">
-                    <span className="kpi-title">Admitted / Reserved</span>
-                    <div className="kpi-icon-wrap">
-                      <span className="material-symbols-outlined">check_circle</span>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="kpi-value">{acceptedReferrals.length}</div>
-                    <div className="kpi-footer-sub">Confirmed admissions</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Ward Capacity Meters with Stepper Controls */}
-              <div className="panel-white-card">
-                <div className="panel-title-bar">
-                  <h3 className="panel-heading">Live Ward Bed Allocation</h3>
-                  <button className="btn btn-outline btn-sm" onClick={() => setActiveNav('beds')}>
-                    Manage All Beds →
-                  </button>
-                </div>
-
-                <div className="bed-meter-grid">
-                  {[
-                    { key: 'general', title: 'General Medical Ward', chip: 'chip-green' },
-                    { key: 'icu', title: 'ICU & Critical Care', chip: (hospital.beds?.icu ?? 0) <= 2 ? 'chip-red' : 'chip-green' },
-                    { key: 'emergency', title: 'Emergency Trauma Bay', chip: 'chip-teal' },
-                    { key: 'ventilator', title: 'Ventilator / Life Support', chip: 'chip-amber' },
-                  ].map((ward) => {
-                    const avail = hospital.beds?.[ward.key] ?? 0;
-                    const total = hospital.totalBeds?.[ward.key] ?? Math.max(avail, 10);
-                    const pct = total > 0 ? Math.min(100, Math.round((avail / total) * 100)) : 50;
-
-                    return (
-                      <div className="bed-box" key={ward.key}>
-                        <div className="bed-box-title-row">
-                          <span className="bed-box-name">{ward.title}</span>
-                          <span className={`chip ${ward.chip}`}>{avail > 0 ? 'Available' : 'Full'}</span>
-                        </div>
-                        <div className="bed-box-val">{avail} Beds Available</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--on-surface-variant)', marginBottom: 8 }}>
-                          Total Ward Capacity: <b>{total}</b> beds ({pct}% available)
-                        </div>
-                        <div className="progress-track">
-                          <div
-                            className={`progress-fill-green ${avail <= 2 ? 'alert' : ''}`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <div className="stepper-actions">
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={() => handleAdjustBed(ward.key, -1)}
-                            disabled={avail <= 0}
-                          >
-                            − Occupy
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => handleAdjustBed(ward.key, 1)}
-                          >
-                            + Release
-                          </button>
-                        </div>
+                {/* 4-Cube Executive KPI Summary Grid */}
+                <div className="kpi-4-grid" style={{ marginBottom: 24 }}>
+                  <div className="kpi-card" onClick={() => setActiveNav('referrals')} style={{ cursor: 'pointer' }}>
+                    <div className="kpi-card-head">
+                      <span className="kpi-title">Incoming Referrals</span>
+                      <div className="kpi-icon-wrap" style={{ color: 'var(--primary)' }}>
+                        <span className="material-symbols-outlined">clinical_notes</span>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
+                    </div>
+                    <div>
+                      <div className="kpi-value">{referralList.length}</div>
+                      <div className="kpi-footer-sub">
+                        <span style={{ color: pendingReferrals.length > 0 ? '#b45309' : 'inherit', fontWeight: 600 }}>
+                          {pendingReferrals.length} awaiting response
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
-              {/* Action Required Incoming Referrals */}
-              <div className="panel-white-card">
-                <div className="panel-title-bar">
-                  <h3 className="panel-heading">Incoming Referrals (Action Required)</h3>
-                  <button className="btn btn-outline btn-sm" onClick={() => setActiveNav('referrals')}>
-                    View Full Inbox ({pendingReferrals.length})
-                  </button>
+                  <div className="kpi-card" onClick={() => setActiveNav('beds')} style={{ cursor: 'pointer' }}>
+                    <div className="kpi-card-head">
+                      <span className="kpi-title">Ward Bed Capacity</span>
+                      <div className="kpi-icon-wrap" style={{ color: '#0284c7' }}>
+                        <span className="material-symbols-outlined">hotel</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="kpi-value" style={{ color: '#0369a1' }}>
+                        {totalAvailableBeds} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>/ {totalCapacitySum}</span>
+                      </div>
+                      <div className="kpi-footer-sub">
+                        <span>{overallOccupancyRate}% current hospital occupancy</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="kpi-card" onClick={() => setActiveNav('emergency')} style={{ cursor: 'pointer' }}>
+                    <div className="kpi-card-head">
+                      <span className="kpi-title">108 Fleet Readiness</span>
+                      <div className="kpi-icon-wrap" style={{ color: '#16a34a' }}>
+                        <span className="material-symbols-outlined">airport_shuttle</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="kpi-value" style={{ color: '#166534' }}>
+                        {availableAmbulances.length} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>Ready</span>
+                      </div>
+                      <div className="kpi-footer-sub">
+                        <span>{dispatchedAmbulances.length} in transit · {ambulanceList.length} total</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="kpi-card" onClick={() => setActiveNav('emergency')} style={{ cursor: 'pointer' }}>
+                    <div className="kpi-card-head">
+                      <span className="kpi-title">Live Care Map Incidents</span>
+                      <div className="kpi-icon-wrap" style={{ color: '#4f46e5' }}>
+                        <span className="material-symbols-outlined">campaign</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="kpi-value" style={{ color: 'var(--on-surface)' }}>
+                        {activeIncidents.length} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>Active</span>
+                      </div>
+                      <div className="kpi-footer-sub">
+                        <span>Direct citizen radar reports</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="stitch-table-card">
-                  <table className="stitch-table">
-                    <thead>
-                      <tr>
-                        <th>Patient Name</th>
-                        <th>Referring Doctor</th>
-                        <th>Department</th>
-                        <th>Triage Urgency</th>
-                        <th style={{ textAlign: 'right' }}>Review Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pendingReferrals.slice(0, 4).map((ref) => {
-                        const ug = URGENCY[ref.urgency] || URGENCY.routine;
-                        return (
-                          <tr key={ref.id}>
-                            <td>
-                              <div style={{ fontWeight: 700, color: 'var(--on-surface)' }}>{ref.patientName || 'Patient'}</div>
-                              <div style={{ fontSize: 11.5, color: 'var(--on-surface-variant)' }}>ID: {ref.id}</div>
-                            </td>
-                            <td>{ref.referringDoctor || 'Medical Officer'}</td>
-                            <td>
-                              <span className="chip chip-teal">{ref.specialty || 'General Medicine'}</span>
-                            </td>
-                            <td>
-                              <span className={`chip ${ug.chip}`}>{ug.label}</span>
-                            </td>
-                            <td style={{ textAlign: 'right' }}>
-                              <button
-                                className="btn btn-primary btn-sm"
-                                onClick={() => {
-                                  setShowAcceptReferralModal(ref);
-                                  setAssignedBedInput('');
-                                  setAssignedDeptInput(ref.specialty || 'General Medicine');
+                {/* Dashboard Two-Column Command Layout */}
+                <div className="dashboard-grid-layout">
+                  {/* Left Column: Referrals Triage & Ward Meters */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                    {/* Action Required Incoming Referrals */}
+                    <div className="panel-white-card" style={{ marginBottom: 0 }}>
+                      <div className="panel-title-bar">
+                        <div>
+                          <h3 className="panel-heading">Incoming Referrals (Action Required)</h3>
+                          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                            Patient transfer requests from PHC and community health centers.
+                          </p>
+                        </div>
+                        <button className="btn btn-outline btn-sm" onClick={() => setActiveNav('referrals')}>
+                          View Full Inbox ({pendingReferrals.length}) →
+                        </button>
+                      </div>
+
+                      <div className="stitch-table-card" style={{ marginBottom: 0, boxShadow: 'none' }}>
+                        <table className="stitch-table">
+                          <thead>
+                            <tr>
+                              <th>Patient Name</th>
+                              <th>Referring Doctor</th>
+                              <th>Department</th>
+                              <th>Triage Urgency</th>
+                              <th style={{ textAlign: 'right' }}>Review Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pendingReferrals.slice(0, 4).map((ref) => {
+                              const ug = URGENCY[ref.urgency] || URGENCY.routine;
+                              return (
+                                <tr key={ref.id}>
+                                  <td>
+                                    <div style={{ fontWeight: 700, color: 'var(--on-surface)' }}>{ref.patientName || 'Patient'}</div>
+                                    <div style={{ fontSize: 11.5, color: 'var(--on-surface-variant)' }}>ID: {ref.id}</div>
+                                  </td>
+                                  <td>{ref.referringDoctor || 'Medical Officer'}</td>
+                                  <td>
+                                    <span className="chip chip-teal">{ref.specialty || 'General Medicine'}</span>
+                                  </td>
+                                  <td>
+                                    <span className={`chip ${ug.chip}`}>{ug.label}</span>
+                                  </td>
+                                  <td style={{ textAlign: 'right' }}>
+                                    <button
+                                      className="btn btn-primary btn-sm"
+                                      onClick={() => {
+                                        setShowAcceptReferralModal(ref);
+                                        setAssignedBedInput('');
+                                        setAssignedDeptInput(ref.specialty || 'General Medicine');
+                                      }}
+                                    >
+                                      Review & Assign Bed
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                            {!pendingReferrals.length && (
+                              <tr>
+                                <td colSpan={5} style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                                    <span className="material-symbols-outlined" style={{ fontSize: 32, color: '#16a34a' }}>check_circle</span>
+                                    <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--on-surface)' }}>All referrals triaged</span>
+                                    <span style={{ fontSize: 12 }}>No pending patient transfer requests awaiting response.</span>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* Live Ward Bed Capacity */}
+                    <div className="panel-white-card" style={{ marginBottom: 0 }}>
+                      <div className="panel-title-bar">
+                        <div>
+                          <h3 className="panel-heading">Live Ward Bed Allocation</h3>
+                          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                            Occupancy breakdown across primary clinical wards.
+                          </p>
+                        </div>
+                        <button className="btn btn-outline btn-sm" onClick={() => setActiveNav('beds')}>
+                          Manage All Beds →
+                        </button>
+                      </div>
+
+                      <div className="bed-meter-grid" style={{ marginBottom: 0 }}>
+                        {wardConfig.map((ward) => {
+                          const avail = hospital.beds?.[ward.key] ?? 0;
+                          const total = hospital.totalBeds?.[ward.key] ?? ward.defaultTotal;
+                          const occupied = Math.max(0, total - avail);
+                          const pct = total > 0 ? Math.min(100, Math.round((occupied / total) * 100)) : 0;
+
+                          return (
+                            <div className="bed-box" key={ward.key}>
+                              <div>
+                                <div className="bed-box-title-row">
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    <div className="ward-icon-wrap" style={{ width: 32, height: 32 }}>
+                                      <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{ward.icon}</span>
+                                    </div>
+                                    <span className="bed-box-name">{ward.title}</span>
+                                  </div>
+                                </div>
+                                <div className="bed-box-val" style={{ fontSize: 22, marginTop: 4 }}>
+                                  <span>{avail}</span>
+                                  <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-muted)' }}>/ {total} Beds</span>
+                                </div>
+                                <div className="progress-track" style={{ margin: '8px 0' }}>
+                                  <div
+                                    className={`progress-fill-green ${avail <= 2 ? 'alert' : ''}`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#64748b' }}>
+                                  <span>Occupied: {occupied}</span>
+                                  <span>{pct}% full</span>
+                                </div>
+                              </div>
+                              <div className="stepper-actions" style={{ marginTop: 10 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline btn-sm"
+                                  onClick={() => handleAdjustBed(ward.key, -1)}
+                                  disabled={avail <= 0}
+                                  title="Occupy bed"
+                                >
+                                  − Occupy
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  onClick={() => handleAdjustBed(ward.key, 1)}
+                                  title="Release bed"
+                                >
+                                  + Release
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Column: Emergency & 108 Fleet Radar + Resources Summary */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                    {/* Emergency & 108 Fleet Status */}
+                    <div className="panel-white-card" style={{ marginBottom: 0 }}>
+                      <div className="panel-title-bar">
+                        <div>
+                          <h3 className="panel-heading">108 Fleet & Emergency Radar</h3>
+                          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                            Real-time dispatch coordination.
+                          </p>
+                        </div>
+                        <button className="btn btn-outline btn-sm" onClick={() => setActiveNav('emergency')}>
+                          Fleet Command →
+                        </button>
+                      </div>
+
+                      {/* Active Incidents Overview */}
+                      <div style={{ marginBottom: 16 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--on-surface)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span className="material-symbols-outlined" style={{ fontSize: 16, color: '#0284c7' }}>radar</span>
+                          <span>Active Community Reports ({activeIncidents.length})</span>
+                        </div>
+                        {activeIncidents.slice(0, 2).map((inc) => (
+                          <div
+                            key={inc.id || inc._id}
+                            style={{
+                              padding: '10px 12px',
+                              background: '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: 8,
+                              marginBottom: 8,
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+                              <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--on-surface)' }}>
+                                {inc.emergencyType?.replace(/_/g, ' ').toUpperCase()}
+                              </span>
+                              <span style={{ fontSize: 11, color: '#64748b', textTransform: 'capitalize' }}>
+                                {inc.status}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 11.5, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              📍 {inc.address || `${inc.latitude}, ${inc.longitude}`}
+                            </div>
+                          </div>
+                        ))}
+                        {!activeIncidents.length && (
+                          <div style={{ fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic', padding: '6px 0' }}>
+                            No active community emergency incidents currently reported.
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Fleet Vehicles Status */}
+                      <div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--on-surface)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span className="material-symbols-outlined" style={{ fontSize: 16, color: '#16a34a' }}>directions_car</span>
+                          <span>Assigned Fleet Units ({ambulanceList.length})</span>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          {ambulanceList.slice(0, 3).map((amb) => {
+                            const isAvail = amb.status === 'available';
+                            return (
+                              <div
+                                key={amb.id || amb._id}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  padding: '8px 12px',
+                                  background: '#f8fafc',
+                                  border: '1px solid #e2e8f0',
+                                  borderRadius: 6,
+                                  fontSize: 12.5,
                                 }}
                               >
-                                Review & Assign Bed
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {!pendingReferrals.length && (
-                        <tr>
-                          <td colSpan={5} style={{ textAlign: 'center', padding: 32, color: 'var(--on-surface-variant)' }}>
-                            No pending triage referrals in the queue.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: isAvail ? '#16a34a' : '#0284c7' }} />
+                                  <strong style={{ color: 'var(--on-surface)' }}>{amb.plateNumber}</strong>
+                                  <span style={{ color: '#64748b', fontSize: 11 }}>({amb.vehicleType || 'Basic Life'})</span>
+                                </div>
+                                <span style={{ fontSize: 11, fontWeight: 600, color: isAvail ? '#166534' : '#0369a1' }}>
+                                  {isAvail ? 'Ready' : 'Dispatched'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                          {!ambulanceList.length && (
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                              No ambulances currently registered to this facility.
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Blood Bank & Resources Quick Monitor */}
+                    <div className="panel-white-card" style={{ marginBottom: 0 }}>
+                      <div className="panel-title-bar">
+                        <div>
+                          <h3 className="panel-heading">Hospital Resources Summary</h3>
+                          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                            Blood inventory and verified diagnostics.
+                          </p>
+                        </div>
+                        <button className="btn btn-outline btn-sm" onClick={() => setActiveNav('beds')}>
+                          Manage →
+                        </button>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+                        <div style={{ padding: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                          <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Blood Reserve</div>
+                          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--on-surface)', marginTop: 2 }}>{totalBloodUnits} <span style={{ fontSize: 12, fontWeight: 500 }}>Units</span></div>
+                          <div style={{ fontSize: 11, color: lowBloodCount > 0 ? '#b45309' : '#166534', marginTop: 4 }}>
+                            {lowBloodCount > 0 ? `${lowBloodCount} groups low` : 'Adequate stock'}
+                          </div>
+                        </div>
+
+                        <div style={{ padding: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+                          <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Diagnostics</div>
+                          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--on-surface)', marginTop: 2 }}>{(hospital.diagnostics || []).length} <span style={{ fontSize: 12, fontWeight: 500 }}>Active</span></div>
+                          <div style={{ fontSize: 11, color: '#166534', marginTop: 4 }}>
+                            Verified in DB
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ padding: '10px 12px', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: '#475569' }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: 16, color: 'var(--primary)' }}>verified_user</span>
+                        <span>Hospital systems synchronized with RuralCare Citizen App & Doctor Triage.</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </>
-          )}
+              </>
+            );
+          })()}
 
           {/* ══════════════════════════════════════════════════════════════════
               VIEW 2: REFERRALS TRIAGE INBOX
@@ -1157,154 +1337,382 @@ export default function App({ user, onLogout }) {
           {/* ══════════════════════════════════════════════════════════════════
               VIEW 3: BEDS & RESOURCES MANAGEMENT
              ══════════════════════════════════════════════════════════════════ */}
-          {activeNav === 'beds' && (
-            <>
-              <div className="page-heading-block">
-                <div>
-                  <h1 className="page-title">Beds & Resource Management</h1>
-                  <p className="page-subtitle">Real-time bed allocation, blood bank reserves, and verified diagnostics.</p>
-                </div>
-              </div>
+          {/* ══════════════════════════════════════════════════════════════════
+              VIEW 3: BEDS & RESOURCES MANAGEMENT
+             ══════════════════════════════════════════════════════════════════ */}
+          {activeNav === 'beds' && (() => {
+            const wardConfig = [
+              { key: 'general', title: 'General Medical Ward', subtitle: 'Inpatient Care', icon: 'hotel', defaultTotal: 20 },
+              { key: 'icu', title: 'ICU & Critical Care', subtitle: 'Intensive Monitoring', icon: 'monitor_heart', defaultTotal: 5 },
+              { key: 'emergency', title: 'Emergency Trauma Bay', subtitle: 'Immediate Resuscitation', icon: 'emergency', defaultTotal: 10 },
+              { key: 'ventilator', title: 'Ventilator / Life Support', subtitle: 'Advanced Respiratory', icon: 'air', defaultTotal: 5 },
+            ];
 
-              {/* Ward Stepper Grid */}
-              <div className="panel-white-card">
-                <div className="panel-title-bar">
-                  <h3 className="panel-heading">Ward Bed Capacity (Live Allocation)</h3>
-                  <span className="chip chip-green">Synchronized with MongoDB</span>
-                </div>
+            const totalCapacitySum = wardConfig.reduce((acc, w) => acc + (hospital.totalBeds?.[w.key] ?? w.defaultTotal), 0);
+            const totalAvailableBeds = wardConfig.reduce((acc, w) => acc + (hospital.beds?.[w.key] ?? 0), 0);
+            const totalOccupiedBeds = Math.max(0, totalCapacitySum - totalAvailableBeds);
+            const overallOccupancyRate = totalCapacitySum > 0 ? Math.round((totalOccupiedBeds / totalCapacitySum) * 100) : 0;
+            const totalBloodUnits = DEFAULT_BLOOD_GROUPS.reduce((acc, g) => acc + (hospital.blood?.[g] ?? 0), 0);
+            const diagnosticsCount = (hospital.diagnostics || []).length;
 
-                <div className="bed-meter-grid">
-                  {[
-                    { key: 'general', title: 'General Medical Ward' },
-                    { key: 'icu', title: 'ICU & Critical Care' },
-                    { key: 'emergency', title: 'Emergency Trauma Bay' },
-                    { key: 'ventilator', title: 'Ventilator / Life Support' },
-                  ].map((ward) => {
-                    const avail = hospital.beds?.[ward.key] ?? 0;
-                    const total = hospital.totalBeds?.[ward.key] ?? Math.max(avail, 10);
-                    return (
-                      <div className="bed-box" key={ward.key}>
-                        <span className="bed-box-name">{ward.title}</span>
-                        <div className="bed-box-val" style={{ color: avail <= 2 ? 'var(--emergency-red)' : 'var(--primary)' }}>
-                          {avail} Available
-                        </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--on-surface-variant)', margin: '4px 0 10px' }}>
-                          Total Ward Capacity: {total} Beds
-                        </div>
-                        <div className="stepper-actions">
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={() => handleAdjustBed(ward.key, -1)}
-                            disabled={avail <= 0}
-                          >
-                            − Occupy Bed
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => handleAdjustBed(ward.key, 1)}
-                          >
-                            + Release Bed
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Blood Bank Matrix */}
-              <div className="panel-white-card">
-                <div className="panel-title-bar">
-                  <h3 className="panel-heading">Blood Bank Reserve Units</h3>
-                  <span className="chip chip-teal">Live Database Inventory</span>
-                </div>
-
-                <div className="blood-reserve-grid">
-                  {DEFAULT_BLOOD_GROUPS.map((group) => {
-                    const units = hospital.blood?.[group] ?? 0;
-                    const isShort = units <= 2;
-                    return (
-                      <div key={group} className={`blood-card-cell ${isShort ? 'shortage' : ''}`}>
-                        <div className="blood-group-label">{group}</div>
-                        <div className="blood-units-number">{units}</div>
-                        <div style={{ fontSize: 11, color: isShort ? 'var(--emergency-red)' : 'var(--on-surface-variant)', marginBottom: 8 }}>
-                          {isShort ? 'Critical Shortage' : 'Units in Reserve'}
-                        </div>
-                        <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            style={{ padding: '2px 8px', fontSize: 13 }}
-                            onClick={() => handleAdjustBlood(group, -1)}
-                            disabled={units <= 0}
-                            title="Decrement 1 unit"
-                          >
-                            −
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            style={{ padding: '2px 8px', fontSize: 13 }}
-                            onClick={() => handleAdjustBlood(group, 1)}
-                            title="Add 1 unit"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Operational Diagnostics Manager */}
-              <div className="panel-white-card">
-                <div className="panel-title-bar">
-                  <h3 className="panel-heading">Operational Diagnostics & Clinical Equipment</h3>
-                  <span className="chip chip-green">Active In Database</span>
-                </div>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-                  {(hospital.diagnostics || []).map((d) => (
-                    <span key={d} className="chip chip-teal" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <span>{d}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveDiagnostic(d)}
-                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, display: 'flex', color: 'inherit' }}
-                        title={`Remove ${d}`}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: 14 }}>close</span>
-                      </button>
+            return (
+              <>
+                <div className="page-heading-block">
+                  <div>
+                    <h1 className="page-title">Beds & Resource Management</h1>
+                    <p className="page-subtitle">Real-time ward occupancy, blood bank reserves, and clinical diagnostic infrastructure.</p>
+                  </div>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <span className="chip chip-slate">
+                      <span className="material-symbols-outlined" style={{ fontSize: 14, marginRight: 4, verticalAlign: 'middle' }}>sync</span>
+                      Live MongoDB Sync
                     </span>
-                  ))}
-                  {(!hospital.diagnostics || hospital.diagnostics.length === 0) && (
-                    <span style={{ fontSize: 12.5, color: 'var(--on-surface-variant)' }}>
-                      No diagnostic services currently registered.
-                    </span>
-                  )}
+                  </div>
                 </div>
 
-                {/* Add Diagnostic Form */}
-                <div style={{ display: 'flex', gap: 8, maxWidth: 460 }}>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Digital X-Ray, CT Scan, Ultrasound, CBC..."
-                    value={newDiagnosticName}
-                    onChange={(e) => setNewDiagnosticName(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') handleAddDiagnostic(); }}
-                  />
-                  <button type="button" className="btn btn-primary" onClick={handleAddDiagnostic}>
-                    + Add Diagnostic
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
+                {/* 4-Cube Executive KPI Summary */}
+                <div className="kpi-4-grid" style={{ marginBottom: 20 }}>
+                  <div className="kpi-card">
+                    <div className="kpi-card-head">
+                      <span className="kpi-title">Total Ward Capacity</span>
+                      <div className="kpi-icon-wrap" style={{ color: 'var(--primary)' }}>
+                        <span className="material-symbols-outlined">hotel</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="kpi-value" style={{ color: 'var(--on-surface)' }}>
+                        {totalCapacitySum} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>Beds</span>
+                      </div>
+                      <div className="kpi-footer-sub">
+                        <span>Across 4 specialized hospital wards</span>
+                      </div>
+                    </div>
+                  </div>
 
+                  <div className="kpi-card">
+                    <div className="kpi-card-head">
+                      <span className="kpi-title">Available Beds</span>
+                      <div className="kpi-icon-wrap" style={{ color: '#0284c7' }}>
+                        <span className="material-symbols-outlined">check_circle</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="kpi-value" style={{ color: '#0369a1' }}>
+                        {totalAvailableBeds} <span style={{ fontSize: 13, fontWeight: 500, color: '#0284c7' }}>Vacant</span>
+                      </div>
+                      <div className="kpi-footer-sub">
+                        <span>{overallOccupancyRate}% current hospital occupancy</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="kpi-card">
+                    <div className="kpi-card-head">
+                      <span className="kpi-title">Blood Bank Reserves</span>
+                      <div className="kpi-icon-wrap" style={{ color: '#475569' }}>
+                        <span className="material-symbols-outlined">bloodtype</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="kpi-value" style={{ color: 'var(--on-surface)' }}>
+                        {totalBloodUnits} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>Units</span>
+                      </div>
+                      <div className="kpi-footer-sub">
+                        <span>8 blood groups tracked in storage</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="kpi-card">
+                    <div className="kpi-card-head">
+                      <span className="kpi-title">Active Diagnostics</span>
+                      <div className="kpi-icon-wrap" style={{ color: 'var(--primary)' }}>
+                        <span className="material-symbols-outlined">medical_services</span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="kpi-value" style={{ color: 'var(--on-surface)' }}>
+                        {diagnosticsCount} <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>Services</span>
+                      </div>
+                      <div className="kpi-footer-sub">
+                        <span>Verified & active in dispatch network</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Ward Bed Capacity Grid */}
+                <div className="panel-white-card" style={{ marginBottom: 20 }}>
+                  <div className="panel-title-bar">
+                    <div>
+                      <h3 className="panel-heading">Ward Bed Capacity & Occupancy</h3>
+                      <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                        Allocate and release beds in real-time as patients are admitted or discharged.
+                      </p>
+                    </div>
+                    <span className="chip chip-slate">Live Ward Roster</span>
+                  </div>
+
+                  <div className="bed-meter-grid">
+                    {wardConfig.map((ward) => {
+                      const avail = hospital.beds?.[ward.key] ?? 0;
+                      const total = hospital.totalBeds?.[ward.key] ?? ward.defaultTotal;
+                      const occupied = Math.max(0, total - avail);
+                      const occupancyPct = total > 0 ? Math.min(100, Math.round((occupied / total) * 100)) : 0;
+
+                      return (
+                        <div className="bed-box" key={ward.key}>
+                          <div>
+                            <div className="bed-box-title-row">
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <div className="ward-icon-wrap">
+                                  <span className="material-symbols-outlined" style={{ fontSize: 20 }}>
+                                    {ward.icon}
+                                  </span>
+                                </div>
+                                <div>
+                                  <div className="bed-box-name">{ward.title}</div>
+                                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{ward.subtitle}</div>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="bed-box-val" style={{ marginTop: 6 }}>
+                              <span>{avail}</span>
+                              <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-muted)' }}>
+                                / {total} Total Beds
+                              </span>
+                            </div>
+
+                            <div className="progress-track">
+                              <div
+                                className={`progress-fill-green ${avail <= 2 ? 'alert' : ''}`}
+                                style={{ width: `${occupancyPct}%` }}
+                              />
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: '#64748b' }}>
+                              <span>Occupied: <strong>{occupied}</strong></span>
+                              <span>{occupancyPct}% full</span>
+                            </div>
+                          </div>
+
+                          <div className="stepper-actions">
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => handleAdjustBed(ward.key, -1)}
+                              disabled={avail <= 0}
+                              title="Admit patient / Occupy bed"
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 15 }}>remove</span>
+                              Occupy
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => handleAdjustBed(ward.key, 1)}
+                              title="Discharge patient / Release bed"
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 15 }}>add</span>
+                              Release
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Two-Column Lower Split: Blood Bank Reserves & Diagnostics */}
+                <div className="resources-two-column-grid">
+                  {/* Blood Bank Matrix */}
+                  <div className="panel-white-card">
+                    <div>
+                      <div className="panel-title-bar">
+                        <div>
+                          <h3 className="panel-heading">Blood Bank Reserve Units</h3>
+                          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                            ABO/Rh stock inventory for emergency transfusion readiness.
+                          </p>
+                        </div>
+                        <span className="chip chip-slate">{totalBloodUnits} Total Units</span>
+                      </div>
+
+                      <div className="blood-reserve-grid">
+                        {DEFAULT_BLOOD_GROUPS.map((group) => {
+                          const units = hospital.blood?.[group] ?? 0;
+                          const isShort = units <= 2;
+                          return (
+                            <div key={group} className="blood-card-cell">
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+                                  <span className="blood-group-label">{group}</span>
+                                  <span
+                                    style={{
+                                      fontSize: 10,
+                                      fontWeight: 600,
+                                      padding: '1px 5px',
+                                      borderRadius: 4,
+                                      background: isShort ? '#fef3c7' : '#f1f5f9',
+                                      color: isShort ? '#b45309' : '#64748b',
+                                    }}
+                                  >
+                                    {isShort ? 'Low' : 'OK'}
+                                  </span>
+                                </div>
+
+                                <div className="blood-units-number">{units}</div>
+                                <div style={{ fontSize: 11, color: '#64748b', marginBottom: 6 }}>
+                                  Units Stored
+                                </div>
+                              </div>
+
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginTop: 4 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline btn-sm"
+                                  style={{ padding: 0, height: 26, fontSize: 13, color: '#475569' }}
+                                  onClick={() => handleAdjustBlood(group, -1)}
+                                  disabled={units <= 0}
+                                  title={`Decrement 1 unit of ${group}`}
+                                >
+                                  <span className="material-symbols-outlined" style={{ fontSize: 14 }}>remove</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline btn-sm"
+                                  style={{ padding: 0, height: 26, fontSize: 13, color: 'var(--primary)', borderColor: 'var(--outline-variant)' }}
+                                  onClick={() => handleAdjustBlood(group, 1)}
+                                  title={`Add 1 unit of ${group}`}
+                                >
+                                  <span className="material-symbols-outlined" style={{ fontSize: 14 }}>add</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Operational Diagnostics Manager */}
+                  <div className="panel-white-card">
+                    <div>
+                      <div className="panel-title-bar">
+                        <div>
+                          <h3 className="panel-heading">Operational Diagnostics</h3>
+                          <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '2px 0 0' }}>
+                            Clinical modalities available for active patient intake.
+                          </p>
+                        </div>
+                        <span className="chip chip-slate">{diagnosticsCount} Modalities Active</span>
+                      </div>
+
+                      {/* Structured Modalities Grid */}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 14, maxHeight: 185, overflowY: 'auto' }}>
+                        {(hospital.diagnostics || []).map((d) => (
+                          <div
+                            key={d}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '7px 10px',
+                              background: '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: 6,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', flexShrink: 0 }} />
+                              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--on-surface)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {d}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDiagnostic(d)}
+                              style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 2, display: 'flex', color: '#94a3b8' }}
+                              title={`Remove ${d}`}
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 14 }}>close</span>
+                            </button>
+                          </div>
+                        ))}
+                        {(!hospital.diagnostics || hospital.diagnostics.length === 0) && (
+                          <div style={{ gridColumn: 'span 2', fontSize: 12.5, color: 'var(--on-surface-variant)', fontStyle: 'italic', padding: '10px 0' }}>
+                            No diagnostic services currently registered.
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Add Diagnostic Form */}
+                      <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder="e.g. MRI 1.5T, CT Scan, Ultrasound, CBC..."
+                          value={newDiagnosticName}
+                          onChange={(e) => setNewDiagnosticName(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') handleAddDiagnostic(); }}
+                          style={{ flex: 1, height: 36, fontSize: 12.5 }}
+                        />
+                        <button type="button" className="btn btn-primary btn-sm" onClick={handleAddDiagnostic} style={{ flexShrink: 0, height: 36 }}>
+                          <span className="material-symbols-outlined" style={{ fontSize: 15 }}>add</span>
+                          Add
+                        </button>
+                      </div>
+
+                      {/* Quick add popular modalities */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                        <span style={{ fontSize: 11, color: '#64748b' }}>Quick add:</span>
+                        {['Digital X-Ray', 'CT Scan 64-Slice', '4D Ultrasound', 'CBC Analyzer', '12-Lead ECG', 'MRI 1.5T']
+                          .filter((s) => !(hospital.diagnostics || []).includes(s))
+                          .slice(0, 4)
+                          .map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => {
+                                const updated = [...(hospital.diagnostics || []), s];
+                                api.patch(`/hospitals/${hospital.id}`, { diagnostics: updated })
+                                  .then(() => {
+                                    showToast(`Added ${s}`);
+                                    hospitals.reload?.();
+                                  })
+                                  .catch((err) => showToast(`Error: ${err.message}`));
+                              }}
+                              style={{
+                                border: '1px dashed #cbd5e1',
+                                background: '#f8fafc',
+                                borderRadius: 4,
+                                padding: '2px 7px',
+                                fontSize: 11,
+                                color: '#475569',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              + {s}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+
+                    {/* Integration Note (pinned to bottom) */}
+                    <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid #f1f5f9', display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, color: '#475569' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--primary)', flexShrink: 0 }}>verified</span>
+                      <span>Registered modalities are dynamically synchronized with 108 Emergency triage to route patients to appropriate care units.</span>
+                    </div>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+
+          {/* ══════════════════════════════════════════════════════════════════
+              VIEW 4: EMERGENCY & 108 FLEET COMMAND
+             ══════════════════════════════════════════════════════════════════ */}
           {/* ══════════════════════════════════════════════════════════════════
               VIEW 4: EMERGENCY & 108 FLEET COMMAND
              ══════════════════════════════════════════════════════════════════ */}
@@ -1313,7 +1721,7 @@ export default function App({ user, onLogout }) {
               <div className="page-heading-block">
                 <div>
                   <h1 className="page-title">Emergency & 108 Fleet Command</h1>
-                  <p className="page-subtitle">Real-time ambulance dispatch, driver coordination, and vehicle availability.</p>
+                  <p className="page-subtitle">Real-time incident response triage, ambulance dispatch, and fleet coordination.</p>
                 </div>
                 <div style={{ display: 'flex', gap: 10 }}>
                   <button
@@ -1323,7 +1731,7 @@ export default function App({ user, onLogout }) {
                     + Register Ambulance
                   </button>
                   <button
-                    className="btn btn-danger"
+                    className="btn btn-primary"
                     onClick={() => {
                       const avail = availableAmbulances[0];
                       setSelectedAmbulanceForDispatch(avail ? avail.id : '');
@@ -1331,93 +1739,223 @@ export default function App({ user, onLogout }) {
                     }}
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: 18, marginRight: 6 }}>
-                      emergency
+                      local_shipping
                     </span>
-                    Dispatch 108 Emergency
+                    Dispatch 108 Ambulance
                   </button>
                 </div>
               </div>
 
-              {/* Live Community Emergency Incidents from Citizen Care Map */}
-              <div className="panel-white-card" style={{ borderColor: 'var(--emergency-red)', borderLeftWidth: 4, marginBottom: 16 }}>
-                <div className="panel-title-bar">
-                  <h3 className="panel-heading" style={{ color: 'var(--emergency-red)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span className="material-symbols-outlined fill">campaign</span>
-                    Live Community Care Map Incident Reports ({communityIncidents.filter(i => i.status !== 'resolved').length} Active)
-                  </h3>
-                  <span className="chip chip-red">Direct Citizen Feed</span>
+              {/* Clinical Overview KPI Metrics (4 Cube Grid Side-by-Side) */}
+              <div className="kpi-4-grid">
+                <div className="kpi-card">
+                  <div className="kpi-card-head">
+                    <span className="kpi-title">Active Care Map Incidents</span>
+                    <div className="kpi-icon-wrap" style={{ color: 'var(--primary)' }}>
+                      <span className="material-symbols-outlined">campaign</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="kpi-value" style={{ color: 'var(--on-surface)' }}>
+                      {communityIncidents.filter(i => i.status !== 'resolved').length}
+                    </div>
+                    <div className="kpi-footer-sub">
+                      <span>{communityIncidents.length} total recorded reports</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="kpi-card">
+                  <div className="kpi-card-head">
+                    <span className="kpi-title">Ambulances En Route</span>
+                    <div className="kpi-icon-wrap" style={{ color: '#0284c7' }}>
+                      <span className="material-symbols-outlined">directions_car</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="kpi-value" style={{ color: '#0369a1' }}>
+                      {dispatchedAmbulances.length}
+                    </div>
+                    <div className="kpi-footer-sub">
+                      <span>Active hospital dispatches</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="kpi-card">
+                  <div className="kpi-card-head">
+                    <span className="kpi-title">Standby Fleet Available</span>
+                    <div className="kpi-icon-wrap" style={{ color: '#16a34a' }}>
+                      <span className="material-symbols-outlined">check_circle</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="kpi-value" style={{ color: '#166534' }}>
+                      {availableAmbulances.length}
+                    </div>
+                    <div className="kpi-footer-sub">
+                      <span>Ready for immediate deployment</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="kpi-card">
+                  <div className="kpi-card-head">
+                    <span className="kpi-title">Total Registered Fleet</span>
+                    <div className="kpi-icon-wrap" style={{ color: 'var(--primary)' }}>
+                      <span className="material-symbols-outlined">local_hospital</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="kpi-value" style={{ color: 'var(--on-surface)' }}>
+                      {ambulanceList.length}
+                    </div>
+                    <div className="kpi-footer-sub">
+                      <span>Vehicles in hospital registry</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Community Emergency Incidents Feed */}
+              <div className="panel-white-card" style={{ marginBottom: 20 }}>
+                <div className="panel-title-bar" style={{ paddingBottom: 12, borderBottom: '1px solid var(--outline-light)', marginBottom: 16 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 8,
+                      background: 'var(--primary-light)',
+                      border: '1px solid rgba(0, 104, 95, 0.15)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--primary)',
+                    }}>
+                      <span className="material-symbols-outlined fill" style={{ fontSize: 20 }}>crisis_alert</span>
+                    </div>
+                    <div>
+                      <h3 className="panel-heading" style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--on-surface)' }}>
+                        Live Community Incident Feed
+                      </h3>
+                      <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
+                        Direct citizen reports broadcast to Care Map ({communityIncidents.filter(i => i.status !== 'resolved').length} active cases)
+                      </p>
+                    </div>
+                  </div>
+                  <span className="chip chip-teal">Live Care Radar</span>
                 </div>
 
                 {communityIncidents.length === 0 ? (
-                  <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-                    No community emergencies reported. Active radar is monitoring citizen submissions.
+                  <div style={{ padding: 36, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, background: 'var(--background)', borderRadius: 'var(--radius-md)' }}>
+                    <span className="material-symbols-outlined" style={{ fontSize: 36, color: '#94a3b8', display: 'block', margin: '0 auto 8px' }}>check_circle</span>
+                    No active community incidents reported. Active radar is continuously monitoring submissions.
                   </div>
                 ) : (
                   <div style={{ display: 'grid', gap: 12 }}>
-                    {communityIncidents.slice(0, 10).map((inc) => {
+                    {communityIncidents.slice(0, 15).map((inc) => {
                       const incId = inc.id || inc._id;
+                      const statusClass = inc.status === 'dispatched' ? 'status-dispatched' : inc.status === 'resolved' ? 'status-resolved' : 'status-reported';
+
                       return (
                         <div
                           key={incId}
-                          style={{
-                            display: 'flex',
-                            gap: 14,
-                            background: inc.status === 'dispatched' ? '#eff6ff' : inc.status === 'resolved' ? '#f0fdf4' : '#fff5f5',
-                            border: `1px solid ${inc.status === 'dispatched' ? '#bfdbfe' : inc.status === 'resolved' ? '#bbf7d0' : '#fecaca'}`,
-                            borderRadius: 'var(--radius-md)',
-                            padding: 12,
-                            alignItems: 'center'
-                          }}
+                          className={`incident-care-card ${statusClass}`}
                         >
-                          {inc.imageUrl && (
-                            <img
-                              src={inc.imageUrl}
-                              alt="Incident"
-                              style={{ width: 80, height: 65, objectFit: 'cover', borderRadius: 6, border: '1px solid #e2e8f0' }}
-                            />
-                          )}
-                          <div style={{ flex: 1 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a' }}>
-                                🚨 {inc.emergencyType?.replace(/_/g, ' ').toUpperCase()}
+                          {/* Incident Thumbnail with Fallback */}
+                          <div className="incident-thumb-box">
+                            {inc.imageUrl ? (
+                              <img
+                                src={inc.imageUrl}
+                                alt="Incident"
+                                className="incident-thumb-img"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                  if (e.currentTarget.nextElementSibling) {
+                                    e.currentTarget.nextElementSibling.style.display = 'flex';
+                                  }
+                                }}
+                              />
+                            ) : null}
+                            <div
+                              style={{
+                                display: inc.imageUrl ? 'none' : 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 3,
+                                width: '100%',
+                                height: '100%',
+                                background: '#f8fafc',
+                                color: '#64748b',
+                              }}
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 24, color: 'var(--primary)' }}>
+                                {inc.emergencyType === 'road_accident' ? 'car_crash' : inc.emergencyType === 'fire' ? 'local_fire_department' : 'local_hospital'}
                               </span>
-                              <span className={`chip ${inc.status === 'resolved' ? 'chip-teal' : inc.status === 'dispatched' ? 'chip-navy' : 'chip-red'}`}>
-                                {inc.status?.toUpperCase()}
+                              <span style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.3 }}>Incident</span>
+                            </div>
+                          </div>
+
+                          {/* Incident Details */}
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+                              <span style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--on-surface)', letterSpacing: '0.01em' }}>
+                                {inc.emergencyType?.replace(/_/g, ' ').toUpperCase()}
                               </span>
-                              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                                 {inc.createdAt ? new Date(inc.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                               </span>
                             </div>
-                            <div style={{ fontSize: 12, color: 'var(--on-surface-variant)', marginTop: 2 }}>
-                              📍 {inc.address || `${inc.latitude}, ${inc.longitude}`}
+
+                            <div style={{ fontSize: 12.5, color: 'var(--on-surface-variant)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                              <span className="material-symbols-outlined" style={{ fontSize: 15, color: '#64748b' }}>place</span>
+                              <span>{inc.address || `${inc.latitude}, ${inc.longitude}`}</span>
                             </div>
-                            {inc.description && (
-                              <div style={{ fontSize: 11.5, color: '#475569', fontStyle: 'italic', marginTop: 2 }}>
+
+                            {inc.description ? (
+                              <div style={{ fontSize: 12, color: '#475569', fontStyle: 'italic', marginTop: 4, background: '#f8fafc', padding: '5px 10px', borderRadius: 4, borderLeft: '3px solid #cbd5e1' }}>
                                 "{inc.description}"
                               </div>
-                            )}
+                            ) : null}
+
                             {inc.ambulanceVehicle && (
-                              <div style={{ fontSize: 11.5, color: '#1e40af', fontWeight: 600, marginTop: 2 }}>
+                              <div style={{ fontSize: 12, color: '#0369a1', fontWeight: 600, marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>directions_car</span>
                                 Assigned: {inc.ambulanceVehicle} ({inc.assignedHospitalName})
                               </div>
                             )}
+
+                            {/* Clean Neutral Metadata Row */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8, paddingTop: 6, borderTop: '1px solid #f1f5f9', fontSize: 12, color: '#64748b' }}>
+                              <span>Status: <strong style={{ color: '#334155', fontWeight: 600, textTransform: 'capitalize' }}>{inc.status}</strong></span>
+                              {inc.severity && (
+                                <>
+                                  <span style={{ color: '#cbd5e1' }}>•</span>
+                                  <span>Priority: <strong style={{ color: '#334155', fontWeight: 600, textTransform: 'capitalize' }}>{inc.severity}</strong></span>
+                                </>
+                              )}
+                            </div>
                           </div>
-                          <div style={{ display: 'flex', gap: 8, flexDirection: 'column' }}>
+
+                          {/* Action Toolbar */}
+                          <div style={{ display: 'flex', gap: 6, flexDirection: 'column', flexShrink: 0 }}>
                             {inc.status !== 'resolved' && inc.status !== 'dispatched' && (
                               <button
-                                className="btn btn-danger btn-sm"
+                                className="btn btn-primary btn-sm"
                                 onClick={() => handleDispatchToIncident(inc)}
                               >
-                                <span className="material-symbols-outlined" style={{ fontSize: 15, marginRight: 4 }}>send</span>
-                                Dispatch Hospital Unit
+                                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>send</span>
+                                Dispatch Unit
                               </button>
                             )}
                             {inc.status === 'dispatched' && (
                               <button
-                                className="btn btn-success btn-sm"
+                                className="btn btn-sm"
+                                style={{ background: '#ecfdf5', color: '#166534', border: '1px solid #bbf7d0', fontWeight: 600 }}
                                 onClick={() => handleResolveIncident(inc)}
                               >
-                                <span className="material-symbols-outlined" style={{ fontSize: 15, marginRight: 4 }}>check_circle</span>
+                                <span className="material-symbols-outlined" style={{ fontSize: 15 }}>check_circle</span>
                                 Mark Resolved
                               </button>
                             )}
@@ -1426,10 +1964,20 @@ export default function App({ user, onLogout }) {
                               target="_blank"
                               rel="noreferrer"
                               className="btn btn-outline btn-sm"
-                              style={{ textAlign: 'center', fontSize: 11 }}
+                              style={{ textAlign: 'center' }}
                             >
+                              <span className="material-symbols-outlined" style={{ fontSize: 15 }}>map</span>
                               Open Map
                             </a>
+                            <button
+                              className="btn btn-outline btn-sm"
+                              style={{ color: '#64748b', borderColor: '#e2e8f0', background: 'transparent' }}
+                              onClick={() => handleDeleteIncident(inc)}
+                              title="Delete live report"
+                            >
+                              <span className="material-symbols-outlined" style={{ fontSize: 15 }}>delete</span>
+                              Delete
+                            </button>
                           </div>
                         </div>
                       );
@@ -1440,21 +1988,40 @@ export default function App({ user, onLogout }) {
 
               {/* Active Emergency Assignments Panel */}
               {dispatchedAmbulances.length > 0 && (
-                <div className="panel-white-card" style={{ borderColor: 'var(--emergency-red)', borderLeftWidth: 4 }}>
-                  <div className="panel-title-bar">
-                    <h3 className="panel-heading" style={{ color: 'var(--emergency-red)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="material-symbols-outlined fill">emergency</span>
-                      Active Emergency Dispatches ({dispatchedAmbulances.length})
-                    </h3>
-                    <span className="chip chip-red">Live En Route</span>
+                <div className="panel-white-card" style={{ marginBottom: 20 }}>
+                  <div className="panel-title-bar" style={{ paddingBottom: 12, borderBottom: '1px solid var(--outline-light)', marginBottom: 16 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 8,
+                        background: '#eff6ff',
+                        border: '1px solid #bfdbfe',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#1d4ed8',
+                      }}>
+                        <span className="material-symbols-outlined fill" style={{ fontSize: 20 }}>local_shipping</span>
+                      </div>
+                      <div>
+                        <h3 className="panel-heading" style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--on-surface)' }}>
+                          Active Dispatches ({dispatchedAmbulances.length})
+                        </h3>
+                        <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
+                          Units currently responding or transporting patients
+                        </p>
+                      </div>
+                    </div>
+                    <span className="chip chip-navy">Live En Route</span>
                   </div>
 
                   <div>
                     {dispatchedAmbulances.map((a) => (
-                      <div className="fleet-row-item" key={a.id} style={{ background: '#fef2f2', borderRadius: 'var(--radius-md)', padding: 14, marginBottom: 10 }}>
+                      <div className="fleet-row-item" key={a.id} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-md)', padding: 14, marginBottom: 10 }}>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span className="fleet-vehicle-tag" style={{ background: 'var(--emergency-red)', color: '#fff' }}>{a.vehicle}</span>
+                            <span className="fleet-vehicle-tag" style={{ background: 'var(--primary)', color: '#fff' }}>{a.vehicle}</span>
                             <span className="chip chip-amber" style={{ textTransform: 'uppercase', fontSize: 10.5 }}>{a.status}</span>
                           </div>
                           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--on-surface)', marginTop: 4 }}>
@@ -1813,10 +2380,14 @@ export default function App({ user, onLogout }) {
 
                     <button
                       type="button"
-                      className={`btn btn-sm ${profileForm.acceptingEmergency ? 'btn-primary' : 'btn-danger'}`}
+                      className={`btn btn-sm ${profileForm.acceptingEmergency ? 'btn-primary' : 'btn-outline'}`}
+                      style={{ borderColor: profileForm.acceptingEmergency ? 'transparent' : 'var(--outline-variant)' }}
                       onClick={handleToggleEmergencyAcceptance}
                     >
-                      {profileForm.acceptingEmergency ? '🟢 Accepting Emergencies' : '🔴 Emergency Divert'}
+                      <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+                        {profileForm.acceptingEmergency ? 'check_circle' : 'pause_circle'}
+                      </span>
+                      {profileForm.acceptingEmergency ? 'Accepting Emergencies' : 'Emergency Reception Paused'}
                     </button>
                   </div>
 

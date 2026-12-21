@@ -24,16 +24,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginTop: 4,
+    marginBottom: 8,
   },
   title: {
-    ...Typography.h3,
-    color: Colors.secondary,
+    fontSize: 15,
+    fontWeight: '600',
+    color: Colors.onSurface,
     letterSpacing: -0.2,
   },
   action: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 12.5,
+    fontWeight: '500',
     color: Colors.primary,
   },
 });

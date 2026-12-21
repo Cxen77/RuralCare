@@ -442,7 +442,7 @@ export const PatientsScreen: React.FC<PatientsScreenProps> = ({
         appointmentTime={chatApptTime}
         mode={chatApptMode}
         api={api}
-        currentUserId="doctor"
+        currentUserId=""
       />
 
       {/* Calling Modal */}
@@ -521,18 +521,12 @@ const styles = StyleSheet.create({
   modeTimePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: Colors.surfaceContainerLow,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: Radii.full,
-    borderWidth: 1,
-    borderColor: Colors.outlineLight,
+    gap: 4,
   },
   modeTimeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.secondary,
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
   },
   patientDemographics: {
     fontSize: 11,
@@ -577,14 +571,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#E6F4F1',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radii.full,
   },
   scheduleModeText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '500',
     color: Colors.primary,
   },
   expandToggleBtn: {

@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView, Platform, TouchableOpacity, Alert, Modal, ActivityIndicator,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { RotateCcw, History, Stethoscope, ArrowUp } from 'lucide-react-native';
 import { Colors, Radii, Shadows, Spacing } from '../../constants/theme';
 import { useCarePlatform } from '../../context/CarePlatformContext';
 import { AIService } from '../../services/ai/AIService';
@@ -432,12 +433,9 @@ export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking
       <View style={styles.chatWrapper}>
         <View style={styles.chatHeader}>
           <View style={styles.headerBadge}>
-            <View style={[styles.botCircle, { backgroundColor: Colors.primary }]}>
-              <MaterialIcons name="auto-awesome" size={18} color={Colors.white} />
-            </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>Clinical AI Triage</Text>
-              <Text style={styles.headerSub}>Verified Clinical Assistant</Text>
+              <Text style={styles.headerTitle}>Health Assistant</Text>
+              <Text style={styles.headerSub}>RuralCare Triage</Text>
             </View>
             <TouchableOpacity
               style={styles.resetChatBtn}
@@ -461,11 +459,10 @@ export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking
                   'Stomach pain since yesterday',
                 ]);
               }}
-              activeOpacity={0.7}
+              activeOpacity={0.65}
               accessibilityLabel="Reset conversation"
             >
-              <MaterialIcons name="refresh" size={16} color={Colors.secondary} />
-              <Text style={styles.resetChatBtnText}>Reset</Text>
+              <RotateCcw size={18} color="#475569" strokeWidth={1.85} />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.resetChatBtn}
@@ -483,11 +480,10 @@ export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking
                   setLoadingHistory(false);
                 }
               }}
-              activeOpacity={0.7}
+              activeOpacity={0.65}
               accessibilityLabel="Conversation history"
             >
-              <MaterialIcons name="history" size={16} color={Colors.primary} />
-              <Text style={[styles.resetChatBtnText, { color: Colors.primary }]}>History</Text>
+              <History size={18} color="#475569" strokeWidth={1.85} />
             </TouchableOpacity>
           </View>
         </View>
@@ -498,12 +494,8 @@ export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking
               return (
                 <View key={msg.id} style={[styles.msgRow, isUser ? styles.msgRowUser : styles.msgRowAi]}>
                   {!isUser && (
-                    <View style={[styles.aiAvatar, { backgroundColor: Colors.primaryLight, borderColor: Colors.primaryFixedDim }]}>
-                      <MaterialIcons
-                        name="auto-awesome"
-                        size={15}
-                        color={Colors.primary}
-                      />
+                    <View style={styles.aiAvatar}>
+                      <Stethoscope size={16} color={Colors.primary} strokeWidth={1.85} />
                     </View>
                   )}
                   <View style={[styles.bubbleContainer, isUser && styles.bubbleContainerUser]}>
@@ -740,27 +732,10 @@ export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking
                     </View>
                     <View style={[styles.metaRow, isUser && { justifyContent: 'flex-end' }]}>
                       <Text style={styles.timestamp}>{msg.time}</Text>
-                      {!isUser && msg.source && (
-                        <View style={[
-                          styles.sourceTag,
-                          msg.source === 'online_ai'
-                            ? styles.sourceTagOnline
-                            : msg.source === 'offline_ai'
-                            ? styles.sourceTagOffline
-                            : styles.sourceTagRule
-                        ]}>
-                          <MaterialIcons
-                            name={msg.source === 'online_ai' ? 'auto-awesome' : msg.source === 'offline_ai' ? 'offline-bolt' : 'memory'}
-                            size={10}
-                            color={msg.source === 'online_ai' ? Colors.primaryDark : msg.source === 'offline_ai' ? '#047857' : '#475569'}
-                          />
-                          <Text style={[
-                            styles.sourceTagText,
-                            { color: msg.source === 'online_ai' ? Colors.primaryDark : msg.source === 'offline_ai' ? '#047857' : '#475569' }
-                          ]}>
-                            {msg.source === 'online_ai' ? 'Verified AI' : msg.source === 'offline_ai' ? 'Offline Triage' : 'Offline Engine'}
-                          </Text>
-                        </View>
+                      {!isUser && msg.source && msg.source !== 'online_ai' && (
+                        <Text style={styles.sourceTagPlain}>
+                          • {msg.source === 'offline_ai' ? 'Offline' : 'Rule engine'}
+                        </Text>
                       )}
                     </View>
                   </View>
@@ -770,23 +745,22 @@ export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking
 
             {isTyping && (
               <View style={[styles.msgRow, styles.msgRowAi]}>
-                <View style={[styles.aiAvatar, { backgroundColor: Colors.primaryLight, borderColor: Colors.primaryFixedDim }]}>
-                  <MaterialIcons name="auto-awesome" size={15} color={Colors.primary} />
+                <View style={styles.aiAvatar}>
+                  <Stethoscope size={16} color={Colors.primary} strokeWidth={1.85} />
                 </View>
                 <View style={[styles.bubble, styles.bubbleAi, styles.typingBubble]}>
                   <View style={styles.typingDot} />
-                  <View style={[styles.typingDot, { opacity: 0.6 }]} />
-                  <View style={[styles.typingDot, { opacity: 0.3 }]} />
+                  <View style={[styles.typingDot, { opacity: 0.55 }]} />
+                  <View style={[styles.typingDot, { opacity: 0.25 }]} />
                 </View>
               </View>
             )}
           </ScrollView>
 
           <View style={styles.quickSection}>
-            <Text style={styles.quickLabel}>Suggested replies:</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {quickReplies.map(q => (
-                <TouchableOpacity key={q} style={styles.quickChip} onPress={() => handleSendMessage(q)} activeOpacity={0.7}>
+                <TouchableOpacity key={q} style={styles.quickChip} onPress={() => handleSendMessage(q)} activeOpacity={0.65}>
                   <Text style={styles.quickChipText}>{q}</Text>
                 </TouchableOpacity>
               ))}
@@ -799,17 +773,17 @@ export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking
                 style={styles.chatInput}
                 value={inputText}
                 onChangeText={setInputText}
-                placeholder="Type your symptoms..."
-                placeholderTextColor={Colors.onSurfaceVariant}
+                placeholder="Ask about your symptoms..."
+                placeholderTextColor="#94A3B8"
                 onSubmitEditing={() => handleSendMessage()}
               />
               <TouchableOpacity
                 style={[styles.sendBtn, !inputText.trim() && styles.sendBtnDisabled]}
                 onPress={() => handleSendMessage()}
                 disabled={!inputText.trim()}
-                activeOpacity={0.8}
+                activeOpacity={0.75}
               >
-                <MaterialIcons name="send" size={18} color={inputText.trim() ? Colors.white : Colors.outline} />
+                <ArrowUp size={17} color={inputText.trim() ? Colors.white : '#94A3B8'} strokeWidth={2.2} />
               </TouchableOpacity>
             </View>
           </View>
@@ -1028,33 +1002,34 @@ function formatTime() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.surface },
-  chatWrapper: { flex: 1 },
-  chatHeader: { paddingHorizontal: Spacing.md, paddingVertical: 12, backgroundColor: Colors.surfaceContainerLowest, borderBottomWidth: 1, borderBottomColor: Colors.outlineLight },
-  headerBadge: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  botCircle: { width: 34, height: 34, borderRadius: 17, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', ...Shadows.sm },
-  headerTitle: { fontSize: 14, fontWeight: '700', color: Colors.secondary },
-  headerSub: { fontSize: 11, color: Colors.onSurfaceVariant, marginTop: 1 },
-  resetChatBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 5, borderRadius: Radii.full, backgroundColor: Colors.surfaceContainerLow, borderWidth: 1, borderColor: Colors.outlineLight },
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  chatWrapper: { flex: 1, backgroundColor: '#FFFFFF' },
+  chatHeader: { paddingHorizontal: Spacing.md, paddingVertical: 12, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: Colors.outlineLight },
+  headerBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  botCircle: { width: 32, height: 32, borderRadius: 16, backgroundColor: Colors.surfaceContainerLow, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 15.5, fontWeight: '600', color: Colors.onSurface, letterSpacing: -0.2 },
+  headerSub: { fontSize: 11.5, color: '#64748B', marginTop: 1 },
+  resetChatBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },
   resetChatBtnText: { fontSize: 11, fontWeight: '600', color: Colors.secondary },
-  messagesScroll: { flex: 1 },
-  messagesContent: { padding: Spacing.md, gap: 14, paddingBottom: 16 },
-  noticeBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.primaryFixedDim, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radii.md, marginBottom: 4 },
-  noticeText: { fontSize: 11, color: Colors.primaryDark, flex: 1, lineHeight: 15 },
-  msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, width: '100%' },
+  messagesScroll: { flex: 1, backgroundColor: '#FFFFFF' },
+  messagesContent: { paddingHorizontal: Spacing.md, paddingVertical: 20, gap: 18, paddingBottom: 24 },
+  noticeBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.surfaceContainerLow, borderWidth: 1, borderColor: Colors.outlineLight, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radii.md, marginBottom: 4 },
+  noticeText: { fontSize: 11.5, color: Colors.onSurfaceVariant, flex: 1, lineHeight: 16 },
+  msgRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, width: '100%' },
   msgRowAi: { justifyContent: 'flex-start' },
   msgRowUser: { justifyContent: 'flex-end' },
-  aiAvatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginTop: 2, borderWidth: 1, borderColor: Colors.primaryFixedDim },
-  bubbleContainer: { maxWidth: '82%' },
-  bubbleContainerUser: { alignItems: 'flex-end' },
-  bubble: { paddingHorizontal: 14, paddingVertical: 11, borderRadius: 18, ...Shadows.sm },
-  bubbleAi: { backgroundColor: Colors.surfaceContainerLowest, borderWidth: 1, borderColor: Colors.outlineLight, borderTopLeftRadius: 4 },
-  bubbleUser: { backgroundColor: Colors.primary, borderTopRightRadius: 4 },
-  msgText: { fontSize: 13.5, lineHeight: 20 },
-  msgTextAi: { color: Colors.onSurface },
-  msgTextUser: { color: Colors.white, fontWeight: '500' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, marginLeft: 4 },
-  timestamp: { fontSize: 10, color: Colors.outline },
+  aiAvatar: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  bubbleContainer: { flexShrink: 1, maxWidth: '88%' },
+  bubbleContainerUser: { alignItems: 'flex-end', maxWidth: '82%' },
+  bubble: { paddingVertical: 4 },
+  bubbleAi: { backgroundColor: 'transparent', paddingHorizontal: 0 },
+  bubbleUser: { backgroundColor: '#F1F5F9', paddingHorizontal: 15, paddingVertical: 10, borderRadius: 20, borderBottomRightRadius: 6 },
+  msgText: { fontSize: 15, lineHeight: 23 },
+  msgTextAi: { color: '#1E293B', fontWeight: '400' },
+  msgTextUser: { color: '#0F172A', fontWeight: '400' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  timestamp: { fontSize: 10.5, color: '#94A3B8' },
+  sourceTagPlain: { fontSize: 10.5, color: '#94A3B8', fontWeight: '500' },
   sourceTag: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: Radii.full },
   sourceTagOnline: { backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.primaryFixedDim },
   sourceTagOffline: { backgroundColor: Colors.primaryLight, borderWidth: 1, borderColor: Colors.primaryFixedDim },
@@ -1306,15 +1281,15 @@ const styles = StyleSheet.create({
   },
   typingBubble: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 12, paddingHorizontal: 16, minWidth: 52, justifyContent: 'center' },
   typingDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: Colors.primary },
-  quickSection: { backgroundColor: Colors.surfaceContainerLowest, borderTopWidth: 1, borderTopColor: Colors.outlineLight, paddingVertical: 8, paddingHorizontal: Spacing.md },
-  quickLabel: { fontSize: 10.5, fontWeight: '700', color: Colors.onSurfaceVariant, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 },
-  quickChip: { backgroundColor: Colors.surfaceContainerLow, borderWidth: 1, borderColor: Colors.outlineLight, paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radii.full },
-  quickChipText: { fontSize: 11.5, fontWeight: '600', color: Colors.primary },
-  inputSection: { backgroundColor: Colors.surfaceContainerLowest, paddingHorizontal: Spacing.md, paddingVertical: 8, borderTopWidth: 1, borderTopColor: Colors.outlineLight },
-  inputPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surfaceContainerLow, borderWidth: 1, borderColor: Colors.outlineLight, borderRadius: Radii.full, paddingLeft: 14, paddingRight: 6, paddingVertical: Platform.OS === 'ios' ? 8 : 4 },
-  chatInput: { flex: 1, fontSize: 13, color: Colors.onSurface, paddingHorizontal: 8 },
-  sendBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', ...Shadows.sm },
-  sendBtnDisabled: { backgroundColor: Colors.surfaceContainerHigh },
+  quickSection: { backgroundColor: '#FFFFFF', paddingTop: 6, paddingBottom: 8, paddingHorizontal: Spacing.md },
+  quickLabel: { fontSize: 11, fontWeight: '500', color: '#64748B', marginBottom: 6 },
+  quickChip: { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radii.full },
+  quickChipText: { fontSize: 12.5, fontWeight: '500', color: '#1E293B' },
+  inputSection: { backgroundColor: '#FFFFFF', paddingHorizontal: Spacing.md, paddingTop: 4, paddingBottom: 12 },
+  inputPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 28, paddingLeft: 16, paddingRight: 6, paddingVertical: Platform.OS === 'ios' ? 8 : 6 },
+  chatInput: { flex: 1, fontSize: 14.5, color: '#0F172A', paddingHorizontal: 4 },
+  sendBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
+  sendBtnDisabled: { backgroundColor: '#E2E8F0' },
   // History Modal Styles
   historyModalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   historyModalContainer: { backgroundColor: Colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '80%', minHeight: '50%' },

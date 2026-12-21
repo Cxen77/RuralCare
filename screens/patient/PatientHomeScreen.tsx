@@ -5,7 +5,17 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import {
+  Ambulance,
+  Stethoscope,
+  Users,
+  Pill,
+  Building2,
+  Calendar,
+  Video,
+  ChevronRight,
+  Hospital,
+} from 'lucide-react-native';
 import { Colors, Radii, Shadows, Spacing } from '../../constants/theme';
 import { useCarePlatform } from '../../context/CarePlatformContext';
 import { Card, Chip, SectionHeader, Button } from '../../components/ui';
@@ -31,7 +41,7 @@ export const PatientHomeScreen: React.FC<PatientHomeScreenProps> = ({ onNavigate
       <View style={styles.emergencyBanner}>
         <View style={styles.emergencyHeader}>
           <View style={styles.emergencyIconWrap}>
-            <MaterialIcons name="local-hospital" size={24} color={Colors.error} />
+            <Ambulance size={20} color={Colors.error} strokeWidth={1.85} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.emergencyTitle}>Need Urgent Medical Help?</Text>
@@ -41,21 +51,21 @@ export const PatientHomeScreen: React.FC<PatientHomeScreenProps> = ({ onNavigate
         <Button label="108 Emergency Assistance" icon="call" variant="danger" block onPress={onOpenSos} />
       </View>
 
-      {/* AI Triage CTA */}
-      <Card radius={Radii.lg} elevation="sm" style={{ borderWidth: 1.5, borderColor: '#D4EBED' }}>
+      {/* Symptom Check CTA */}
+      <Card radius={Radii.lg} elevation="none" style={{ borderWidth: 1, borderColor: Colors.outlineLight }}>
         <View style={styles.triageHeader}>
           <View style={styles.triageIcon}>
-            <MaterialIcons name="auto-awesome" size={24} color={Colors.primary} />
+            <Stethoscope size={19} color={Colors.primary} strokeWidth={1.85} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.triageTitle}>Tell us what you're feeling</Text>
-            <Text style={styles.triageSub}>Clinical AI Voice & Chat Triage</Text>
+            <Text style={styles.triageSub}>Voice & Chat Symptom Check</Text>
           </View>
         </View>
         <Text style={styles.triageDesc}>
-          Describe symptoms in Hindi, Bhojpuri, or English to get instant triage guidance and find nearby PHC doctors.
+          Describe symptoms in Hindi, Bhojpuri, or English to get instant guidance and find nearby PHC doctors.
         </Text>
-        <Button label="Check Symptoms with AI" icon="mic" block onPress={() => onNavigate('triage')} />
+        <Button label="Check Symptoms" icon="mic" block onPress={() => onNavigate('triage')} />
       </Card>
 
       {/* Nearby Healthcare */}
@@ -63,21 +73,21 @@ export const PatientHomeScreen: React.FC<PatientHomeScreenProps> = ({ onNavigate
       <View style={styles.categoryRow}>
         <Card onPress={() => onNavigate('doctors')} padding={0} radius={Radii.md} style={styles.categoryTile}>
           <View style={styles.categoryIconWrap}>
-            <MaterialIcons name="person-search" size={24} color={Colors.primary} />
+            <Users size={21} color={Colors.secondary} strokeWidth={1.75} />
           </View>
           <Text style={styles.categoryTitle}>Doctors</Text>
           <Text style={styles.categoryCount}>{doctors.filter(d => d.isAvailable).length} available</Text>
         </Card>
         <Card onPress={() => onNavigate('meds')} padding={0} radius={Radii.md} style={styles.categoryTile}>
           <View style={styles.categoryIconWrap}>
-            <MaterialIcons name="medication" size={24} color={Colors.primary} />
+            <Pill size={21} color={Colors.secondary} strokeWidth={1.75} />
           </View>
           <Text style={styles.categoryTitle}>Pharmacies</Text>
           <Text style={styles.categoryCount}>{pharmacies.length} nearby</Text>
         </Card>
         <Card onPress={() => Alert.alert('Hospitals', `${hospitals.length} referral hospitals in the RuralCare network`)} padding={0} radius={Radii.md} style={styles.categoryTile}>
           <View style={styles.categoryIconWrap}>
-            <MaterialIcons name="local-hospital" size={24} color={Colors.primary} />
+            <Building2 size={21} color={Colors.secondary} strokeWidth={1.75} />
           </View>
           <Text style={styles.categoryTitle}>Hospitals</Text>
           <Text style={styles.categoryCount}>{hospitals.length} in network</Text>
@@ -90,12 +100,12 @@ export const PatientHomeScreen: React.FC<PatientHomeScreenProps> = ({ onNavigate
           <SectionHeader title="Upcoming Appointments" actionLabel="View All" onAction={() => onNavigate('doctors')} />
           {activeAppointments.map(appt => (
             <Card key={appt.id} onPress={() => onNavigate('doctors')} padding={12} radius={Radii.md} style={styles.apptCard}>
-              <View style={[styles.apptIconWrap, appt.status === 'in_consultation' && { backgroundColor: Colors.primaryLight }]}>
-                <MaterialIcons
-                  name={appt.status === 'in_consultation' ? 'videocam' : 'event'}
-                  size={20}
-                  color={appt.status === 'in_consultation' ? Colors.primary : Colors.secondary}
-                />
+              <View style={styles.apptIconWrap}>
+                {appt.status === 'in_consultation' ? (
+                  <Video size={18} color={Colors.primary} strokeWidth={1.85} />
+                ) : (
+                  <Calendar size={18} color={Colors.secondary} strokeWidth={1.85} />
+                )}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.apptTitle}>{getDoctorName(appt.doctorId)}</Text>
@@ -104,9 +114,18 @@ export const PatientHomeScreen: React.FC<PatientHomeScreenProps> = ({ onNavigate
                 </Text>
                 <Text style={styles.apptMeta}>{getDoctorClinic(appt.doctorId)} • {appt.mode}</Text>
               </View>
-              <View style={[styles.urgencyBadge, appt.urgency === 'high' ? styles.urgencyHigh : appt.urgency === 'medium' ? styles.urgencyMedium : styles.urgencyRoutine]}>
-                <Text style={styles.urgencyText}>{appt.urgency}</Text>
-              </View>
+              <Text
+                style={[
+                  styles.urgencyText,
+                  appt.urgency === 'high'
+                    ? styles.urgencyHighText
+                    : appt.urgency === 'medium'
+                    ? styles.urgencyMediumText
+                    : styles.urgencyRoutineText,
+                ]}
+              >
+                {appt.urgency}
+              </Text>
             </Card>
           ))}
         </>
@@ -118,8 +137,8 @@ export const PatientHomeScreen: React.FC<PatientHomeScreenProps> = ({ onNavigate
           <SectionHeader title="Prescriptions Ready" actionLabel="View All" onAction={() => onNavigate('meds')} />
           {pendingPrescriptions.map(rx => (
             <Card key={rx.id} onPress={() => onNavigate('meds')} padding={12} radius={Radii.md} style={styles.apptCard}>
-              <View style={[styles.apptIconWrap, { backgroundColor: Colors.primaryLight }]}>
-                <MaterialIcons name="medication" size={20} color={Colors.primary} />
+              <View style={styles.apptIconWrap}>
+                <Pill size={18} color={Colors.primary} strokeWidth={1.85} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.apptTitle}>{rx.items.length} medicine{rx.items.length > 1 ? 's' : ''} prescribed</Text>
@@ -128,7 +147,7 @@ export const PatientHomeScreen: React.FC<PatientHomeScreenProps> = ({ onNavigate
                   {rx.dispensingStatus === 'pending' ? 'Ready for pharmacy pickup' : 'Partially dispensed'}
                 </Text>
               </View>
-              <MaterialIcons name="chevron-right" size={22} color={Colors.outline} />
+              <ChevronRight size={18} color={Colors.outline} strokeWidth={1.75} />
             </Card>
           ))}
         </>
@@ -139,10 +158,10 @@ export const PatientHomeScreen: React.FC<PatientHomeScreenProps> = ({ onNavigate
         <>
           <SectionHeader title="Hospital Referrals" />
           {activeReferrals.map(ref => (
-            <Card key={ref.id} padding={12} radius={Radii.md} style={[styles.apptCard, { borderLeftWidth: 3, borderLeftColor: ref.status === 'accepted' ? Colors.tertiary : Colors.primary }]}>
+            <Card key={ref.id} padding={12} radius={Radii.md} style={styles.apptCard}>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <MaterialIcons name="local-hospital" size={18} color={Colors.secondary} />
+                  <Hospital size={16} color={Colors.secondary} strokeWidth={1.85} />
                   <Text style={styles.apptTitle}>Hospital Referral</Text>
                 </View>
                 <Text style={styles.apptSub}>{ref.reason}</Text>
@@ -207,30 +226,29 @@ const styles = StyleSheet.create({
   statusDotOffline: { backgroundColor: Colors.outline },
   statusText: { fontSize: 11, fontWeight: '700', color: Colors.onTertiaryContainer },
   statusTextOffline: { color: Colors.onSurfaceVariant },
-  emergencyBanner: { backgroundColor: Colors.surfaceContainerLowest, borderWidth: 1, borderColor: Colors.outlineLight, borderRadius: Radii.lg, padding: Spacing.md, gap: 12, ...Shadows.sm },
+  emergencyBanner: { backgroundColor: Colors.surfaceContainerLowest, borderWidth: 1, borderColor: Colors.outlineLight, borderRadius: Radii.lg, padding: Spacing.md, gap: 12 },
   emergencyHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  emergencyIconWrap: { width: 42, height: 42, borderRadius: Radii.md, backgroundColor: '#FEE2E2', alignItems: 'center', justifyContent: 'center' },
-  emergencyTitle: { fontSize: 15, fontWeight: '800', color: Colors.secondary },
+  emergencyIconWrap: { width: 40, height: 40, borderRadius: Radii.sm, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', alignItems: 'center', justifyContent: 'center' },
+  emergencyTitle: { fontSize: 15, fontWeight: '700', color: Colors.secondary, letterSpacing: -0.2 },
   emergencySub: { fontSize: 12, color: Colors.onSurfaceVariant, marginTop: 2, lineHeight: 16 },
   triageHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  triageIcon: { width: 42, height: 42, borderRadius: Radii.md, backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
-  triageTitle: { fontSize: 16, fontWeight: '700', color: Colors.secondary },
-  triageSub: { fontSize: 11, fontWeight: '600', color: Colors.primary },
-  triageDesc: { fontSize: 12, color: Colors.onSurfaceVariant, lineHeight: 17, marginBottom: 12 },
+  triageIcon: { width: 40, height: 40, borderRadius: Radii.sm, backgroundColor: Colors.surfaceContainerLow, borderWidth: 1, borderColor: Colors.outlineLight, alignItems: 'center', justifyContent: 'center' },
+  triageTitle: { fontSize: 15.5, fontWeight: '700', color: Colors.secondary, letterSpacing: -0.2 },
+  triageSub: { fontSize: 11.5, fontWeight: '500', color: Colors.onSurfaceVariant },
+  triageDesc: { fontSize: 12.5, color: Colors.onSurfaceVariant, lineHeight: 18, marginBottom: 12 },
   apptCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  apptIconWrap: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
-  apptTitle: { fontSize: 14, fontWeight: '700', color: Colors.onSurface },
+  apptIconWrap: { width: 38, height: 38, borderRadius: Radii.sm, backgroundColor: Colors.surfaceContainerLow, borderWidth: 1, borderColor: Colors.outlineLight, alignItems: 'center', justifyContent: 'center' },
+  apptTitle: { fontSize: 14, fontWeight: '600', color: Colors.onSurface, letterSpacing: -0.1 },
   apptSub: { fontSize: 12, color: Colors.onSurfaceVariant, marginTop: 1 },
-  apptMeta: { fontSize: 11, fontWeight: '600', marginTop: 2, color: Colors.onSurfaceVariant },
-  urgencyBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radii.full },
-  urgencyHigh: { backgroundColor: '#FEE2E2' },
-  urgencyMedium: { backgroundColor: Colors.surfaceContainerLow },
-  urgencyRoutine: { backgroundColor: Colors.surfaceContainerLow },
-  urgencyText: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', color: Colors.onSurfaceVariant },
-  categoryRow: { flexDirection: 'row', gap: 12 },
-  categoryTile: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 18, paddingHorizontal: 10, minHeight: 125, borderWidth: 1, borderColor: Colors.outlineLight, backgroundColor: Colors.surfaceContainerLowest },
-  categoryIconWrap: { width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  categoryTitle: { fontSize: 13.5, fontWeight: '700', color: Colors.secondary, letterSpacing: -0.2 },
+  apptMeta: { fontSize: 11, fontWeight: '500', marginTop: 2, color: Colors.onSurfaceVariant },
+  urgencyText: { fontSize: 11, fontWeight: '600', textTransform: 'capitalize', letterSpacing: 0.1 },
+  urgencyHighText: { color: Colors.error },
+  urgencyMediumText: { color: '#B45309' },
+  urgencyRoutineText: { color: '#64748B' },
+  categoryRow: { flexDirection: 'row', gap: 10 },
+  categoryTile: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16, paddingHorizontal: 8, minHeight: 116, borderWidth: 1, borderColor: Colors.outlineLight, backgroundColor: Colors.surfaceContainerLowest },
+  categoryIconWrap: { width: 42, height: 42, borderRadius: Radii.sm, backgroundColor: Colors.surfaceContainerLow, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  categoryTitle: { fontSize: 13, fontWeight: '600', color: Colors.secondary, letterSpacing: -0.1 },
   categoryCount: { fontSize: 11, color: Colors.onSurfaceVariant, marginTop: 2, textAlign: 'center' },
   helplineHeading: { fontSize: 11, fontWeight: '700', color: Colors.onSurfaceVariant, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
   helplineRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'nowrap', width: '100%' },

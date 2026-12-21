@@ -22,7 +22,7 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { LoginScreen } from './screens/LoginScreen';
 import { LoadingOverlay, ClinicalLoadingScreen } from './components/ui';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { api, usePoll, session } from './services/api';
+import { api, usePoll, session, API_BASE } from './services/api';
 import { io } from 'socket.io-client/dist/socket.io.js';
 import { getCallingEngine, IncomingCallInfo, CallType } from './services/communication/WebRTCCallingEngine';
 import { IncomingCallModal } from './components/communication/IncomingCallModal';
@@ -57,7 +57,7 @@ function DoctorApp() {
   const [urgentEmergency, setUrgentEmergency] = useState<any | null>(null);
 
   useEffect(() => {
-    const socket = io('http://localhost:4000', {
+    const socket = io(API_BASE, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
     });

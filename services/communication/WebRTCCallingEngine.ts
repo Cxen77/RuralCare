@@ -76,6 +76,10 @@ type CallEventListener = (data: any) => void;
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun3.l.google.com:19302' },
+  { urls: 'stun:stun4.l.google.com:19302' },
+  { urls: 'stun:global.stun.twilio.com:3478' },
 ];
 
 // ── Engine ────────────────────────────────────────────────────────────────────
@@ -108,17 +112,15 @@ export class WebRTCCallingEngine {
 
   private resolveBaseUrl(): string {
     if (typeof window !== 'undefined' && window.location) {
-      const { hostname, protocol } = window.location;
-      if (hostname === 'localhost' || hostname === '127.0.0.1') {
-        return `${protocol}//localhost:4000`;
-      }
-      return `${protocol}//${hostname}:4000`;
+      const params = new URLSearchParams(window.location.search);
+      const fromQuery = params.get('apiUrl');
+      if (fromQuery) return fromQuery.replace(/\/+$/, '');
     }
     const envUrl = process.env.EXPO_PUBLIC_API_URL;
     if (envUrl && envUrl.trim()) {
       return envUrl.trim().replace(/\/+$/, '');
     }
-    return 'https://ruralcare-sia2.onrender.com';
+    return 'https://ruralcare-api-d6c9.onrender.com';
   }
 
   // ── Events ───────────────────────────────────────────────────────────────
@@ -314,12 +316,6 @@ export class WebRTCCallingEngine {
           if (this.isOfferer) {
             this.startWebRTC();
           }
-          // Connection failsafe: ensure transition to active connected state upon acceptance
-          setTimeout(() => {
-            if (this.currentCall && (this.currentCall.status === 'connecting' || this.currentCall.status === 'ringing')) {
-              this.markConnected();
-            }
-          }, 1200);
         }
         break;
 
@@ -436,11 +432,18 @@ export class WebRTCCallingEngine {
           this.localStream.getTracks().forEach((track) => {
             this.pc!.addTrack(track, this.localStream!);
           });
+        } else {
+          try {
+            this.pc.addTransceiver('audio', { direction: 'recvonly' });
+            if (this.currentCall?.callType === 'video') {
+              this.pc.addTransceiver('video', { direction: 'recvonly' });
+            }
+          } catch {}
         }
 
         const offer = await this.pc!.createOffer({
           offerToReceiveAudio: true,
-          offerToReceiveVideo: true,
+          offerToReceiveVideo: this.currentCall?.callType === 'video',
         });
         await this.pc!.setLocalDescription(offer);
 
@@ -657,6 +660,9 @@ export class WebRTCCallingEngine {
       this.emit('localStream', this.localStream);
     } else {
       console.log('[CALL DEBUG] LOCAL MEDIA UNAVAILABLE (no stream acquired)');
+      this.emit('error', {
+        error: 'Camera/microphone unavailable or blocked. Allow browser permissions to send audio/video.',
+      });
     }
   }
 

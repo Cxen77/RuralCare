@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Text, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { MapPin, ChevronDown, Map as MapIcon } from 'lucide-react-native';
 import { Colors, Radii, Spacing } from '../constants/theme';
 import { Avatar, IconButton } from './ui';
 import { useCarePlatform } from '../context/CarePlatformContext';
@@ -43,8 +43,8 @@ export const Header: React.FC<HeaderProps> = ({ onProfilePress, onSosPress, onVi
             accessibilityLabel="Open profile"
           >
             <Avatar
-              icon="person"
-              size={42}
+              name={patient?.name || 'Patient'}
+              size={40}
             />
           </TouchableOpacity>
           <View style={styles.titleWrapper}>
@@ -58,24 +58,25 @@ export const Header: React.FC<HeaderProps> = ({ onProfilePress, onSosPress, onVi
               accessibilityLabel="Change current location"
             >
               <View style={styles.locationRow}>
-                <MaterialIcons name="location-on" size={13} color={Colors.primary} />
+                <MapPin size={12} color={Colors.primary} strokeWidth={2} />
                 <Text style={styles.locationText} numberOfLines={1}>
                   {locationSubtitle}
                 </Text>
-                <MaterialIcons name="arrow-drop-down" size={14} color={Colors.onSurfaceVariant} />
+                <ChevronDown size={13} color={Colors.onSurfaceVariant} strokeWidth={2} />
               </View>
             </TouchableOpacity>
           </View>
         </View>
 
         <View style={styles.rightSection}>
-          <IconButton
-            icon="explore"
-            size="md"
-            variant="primarySoft"
+          <TouchableOpacity
             onPress={onViewMap}
+            activeOpacity={0.65}
             accessibilityLabel="Open care map"
-          />
+            style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.surfaceContainerLow, borderWidth: 1, borderColor: Colors.outlineLight }}
+          >
+            <MapIcon size={18} color={Colors.secondary} strokeWidth={1.85} />
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -99,6 +100,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    width: '100%',
+    overflow: 'hidden',
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
     backgroundColor: Colors.surface,
@@ -110,11 +113,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
     marginRight: 8,
   },
   titleWrapper: {
     justifyContent: 'center',
     flex: 1,
+    minWidth: 0,
   },
   greetingText: {
     fontSize: 16,
@@ -124,21 +129,27 @@ const styles = StyleSheet.create({
   },
   locationTouchArea: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
     marginTop: 1,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   locationText: {
     fontSize: 11,
     color: Colors.onSurfaceVariant,
     fontWeight: '500',
+    flexShrink: 1,
+    minWidth: 0,
   },
   rightSection: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 8,
   },
   statusPill: {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
-import { Colors, Spacing } from '../constants/theme';
+import { LayoutGrid, Users, AlertTriangle, FileText, User } from 'lucide-react-native';
+import { Colors } from '../constants/theme';
 
 export type DoctorTab = 'today' | 'patients' | 'consult' | 'rx' | 'emergencies' | 'profile';
 
@@ -10,35 +10,37 @@ interface BottomTabBarProps {
   onTabChange: (tab: DoctorTab) => void;
 }
 
-const TABS: { id: DoctorTab; label: string; icon: keyof typeof MaterialIcons.glyphMap }[] = [
-  { id: 'today', label: 'Today', icon: 'dashboard' },
-  { id: 'patients', label: 'Patients', icon: 'people' },
-  { id: 'emergencies', label: 'Emergency', icon: 'emergency' },
-  { id: 'rx', label: 'Rx', icon: 'receipt-long' },
-  { id: 'profile', label: 'Profile', icon: 'person' },
+const TABS: {
+  id: DoctorTab;
+  label: string;
+  Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+}[] = [
+  { id: 'today', label: 'Today', Icon: LayoutGrid },
+  { id: 'patients', label: 'Patients', Icon: Users },
+  { id: 'emergencies', label: 'Emergency', Icon: AlertTriangle },
+  { id: 'rx', label: 'Rx', Icon: FileText },
+  { id: 'profile', label: 'Profile', Icon: User },
 ];
 
 export const BottomTabBar: React.FC<BottomTabBarProps> = ({ activeTab, onTabChange }) => {
   return (
     <View style={styles.container}>
-      {TABS.map(tab => {
-        const isActive = activeTab === tab.id || (tab.id === 'patients' && activeTab === 'consult');
+      {TABS.map(({ id, label, Icon }) => {
+        const isActive = activeTab === id || (id === 'patients' && activeTab === 'consult');
         return (
           <TouchableOpacity
-            key={tab.id}
+            key={id}
             style={styles.tabItem}
-            onPress={() => onTabChange(tab.id)}
-            activeOpacity={0.7}
+            onPress={() => onTabChange(id)}
+            activeOpacity={0.65}
           >
-            <View style={[styles.iconWrap, isActive && styles.iconWrapActive]}>
-              <MaterialIcons
-                name={tab.icon}
-                size={22}
-                color={isActive ? Colors.primary : Colors.onSurfaceVariant}
-              />
-            </View>
+            <Icon
+              size={21}
+              color={isActive ? Colors.primary : '#64748B'}
+              strokeWidth={isActive ? 2.2 : 1.75}
+            />
             <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>
-              {tab.label}
+              {label}
             </Text>
           </TouchableOpacity>
         );
@@ -50,37 +52,29 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({ activeTab, onTabChan
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    height: 68,
+    height: 62,
     backgroundColor: Colors.surfaceContainerLowest,
     borderTopWidth: 1,
     borderTopColor: Colors.outlineLight,
     alignItems: 'center',
     justifyContent: 'space-around',
     paddingBottom: 4,
+    paddingTop: 6,
   },
   tabItem: {
     alignItems: 'center',
     justifyContent: 'center',
     flex: 1,
-  },
-  iconWrap: {
-    width: 42,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconWrapActive: {
-    backgroundColor: Colors.primaryLight,
+    gap: 3,
   },
   tabLabel: {
-    fontSize: 11,
-    color: Colors.onSurfaceVariant,
+    fontSize: 10.5,
+    color: '#64748B',
     fontWeight: '500',
-    marginTop: 2,
+    letterSpacing: 0.1,
   },
   tabLabelActive: {
     color: Colors.primary,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });

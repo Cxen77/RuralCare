@@ -15,7 +15,7 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import * as ExpoLocation from 'expo-location';
 import { Colors, Radii, Shadows, Spacing } from '../../constants/theme';
-import { apiClient, API_BASE_URL } from '../../services/apiClient';
+import { apiClient, API_BASE_URL, session } from '../../services/apiClient';
 
 import * as ImagePicker from 'expo-image-picker';
 
@@ -247,7 +247,10 @@ export const ReportEmergencyModal: React.FC<Props> = ({
       setPhotoPreview(URL.createObjectURL(file));
       stopWebCamera();
     }
+    e.target.value = '';
   };
+
+  const hasPhoto = Boolean(photoBlob || photoUri || photoPreview);
 
   const handleRetake = () => {
     setPhotoBlob(null);
@@ -292,8 +295,8 @@ export const ReportEmergencyModal: React.FC<Props> = ({
       formData.append('longitude', lng.toString());
       formData.append('address', address);
 
-      const API_URL = API_BASE_URL || 'https://ruralcare-sia2.onrender.com';
-      const token = apiClient.getToken ? apiClient.getToken() : null;
+      const API_URL = apiClient.getActiveBaseUrl?.() || API_BASE_URL || 'https://ruralcare-api-d6c9.onrender.com';
+      const token = session.getToken();
 
       const headers: Record<string, string> = {};
       if (token) {
@@ -399,6 +402,25 @@ export const ReportEmergencyModal: React.FC<Props> = ({
                   >
                     <View style={styles.shutterInner} />
                   </TouchableOpacity>
+                  <TouchableOpacity
+                    style={{
+                      position: 'absolute',
+                      bottom: 20,
+                      right: 16,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      backgroundColor: 'rgba(15, 23, 42, 0.72)',
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 20,
+                    }}
+                    onPress={() => fileInputRef.current?.click()}
+                    activeOpacity={0.8}
+                  >
+                    <MaterialIcons name="upload-file" size={16} color="#FFFFFF" />
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>Upload</Text>
+                  </TouchableOpacity>
                 </View>
               ) : (
                 <View style={styles.cameraFallbackCard}>
@@ -414,11 +436,7 @@ export const ReportEmergencyModal: React.FC<Props> = ({
                       style={[styles.launchCameraBtn, { flex: 1 }]}
                       onPress={() => {
                         if (Platform.OS === 'web') {
-                          if (fileInputRef.current) {
-                            fileInputRef.current.click();
-                          } else {
-                            startWebCamera();
-                          }
+                          startWebCamera();
                         } else {
                           handleNativeCamera();
                         }
@@ -429,31 +447,33 @@ export const ReportEmergencyModal: React.FC<Props> = ({
                       <Text style={styles.launchCameraBtnText}>Open Camera</Text>
                     </TouchableOpacity>
 
-                    {Platform.OS !== 'web' && (
-                      <TouchableOpacity
-                        style={[styles.launchCameraBtn, { flex: 1, backgroundColor: '#475569' }]}
-                        onPress={handleNativeGallery}
-                        activeOpacity={0.85}
-                      >
-                        <MaterialIcons name="photo-library" size={17} color="#FFFFFF" />
-                        <Text style={styles.launchCameraBtnText}>Gallery</Text>
-                      </TouchableOpacity>
-                    )}
+                    <TouchableOpacity
+                      style={[styles.launchCameraBtn, { flex: 1, backgroundColor: '#475569' }]}
+                      onPress={() => {
+                        if (Platform.OS === 'web') {
+                          fileInputRef.current?.click();
+                        } else {
+                          handleNativeGallery();
+                        }
+                      }}
+                      activeOpacity={0.85}
+                    >
+                      <MaterialIcons name="photo-library" size={17} color="#FFFFFF" />
+                      <Text style={styles.launchCameraBtnText}>Upload Photo</Text>
+                    </TouchableOpacity>
                   </View>
 
-                  {Platform.OS === 'web' && (
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      // @ts-ignore
-                      capture="environment"
-                      style={{ display: 'none' }}
-                      onChange={handleFallbackFileInput}
-                    />
-                  )}
                   {cameraError && <Text style={styles.errorText}>{cameraError}</Text>}
                 </View>
+              )}
+              {Platform.OS === 'web' && (
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={handleFallbackFileInput}
+                />
               )}
             </View>
 
@@ -566,10 +586,10 @@ export const ReportEmergencyModal: React.FC<Props> = ({
             <TouchableOpacity
               style={[
                 styles.broadcastBtn,
-                (!photoBlob || submitting) && styles.broadcastBtnDisabled,
+                (!hasPhoto || submitting) && styles.broadcastBtnDisabled,
               ]}
               onPress={handleSubmit}
-              disabled={!photoBlob || submitting}
+              disabled={!hasPhoto || submitting}
               activeOpacity={0.85}
             >
               {submitting ? (

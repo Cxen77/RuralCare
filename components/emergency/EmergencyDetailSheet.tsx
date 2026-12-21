@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -9,8 +9,11 @@ import {
   ScrollView,
   Linking,
   Platform,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { Trash2, X, Clock } from 'lucide-react-native';
 import { Colors, Radii, Shadows, Spacing } from '../../constants/theme';
 import { calculateDistanceKm, openDirections } from '../../services/location/locationUtils';
 
@@ -46,13 +49,14 @@ export interface EmergencyData {
 interface Props {
   emergency: EmergencyData | null;
   onClose: () => void;
+  onDelete?: (emergencyId: string) => Promise<void> | void;
   userCoords?: { latitude: number; longitude: number } | null;
 }
 
 const STATUS_CONFIG = {
-  reported: { label: 'Reported', color: '#DC2626', bg: '#FEF2F2', icon: 'campaign' },
-  verified: { label: 'Verified by Medic', color: '#EA580C', bg: '#FFF7ED', icon: 'verified' },
-  dispatched: { label: 'Ambulance En Route', color: '#2563EB', bg: '#EFF6FF', icon: 'directions-car' },
+  reported: { label: 'Reported', color: '#00685F', bg: '#F0FDFA', icon: 'campaign' },
+  verified: { label: 'Verified by Medic', color: '#B45309', bg: '#FFFBEB', icon: 'verified' },
+  dispatched: { label: 'Ambulance En Route', color: '#0284C7', bg: '#F0F9FF', icon: 'directions-car' },
   resolved: { label: 'Resolved / Handled', color: '#16A34A', bg: '#F0FDF4', icon: 'check-circle' },
 };
 
@@ -66,7 +70,9 @@ function formatEmergencyType(type: string): string {
   }
 }
 
-export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, userCoords }) => {
+export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, onDelete, userCoords }) => {
+  const [deleting, setDeleting] = useState(false);
+
   if (!emergency) return null;
 
   const currentStatus = emergency.status || 'reported';
@@ -86,6 +92,40 @@ export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, user
     openDirections(emergency.latitude, emergency.longitude);
   };
 
+  const handleDelete = () => {
+    const doDelete = async () => {
+      try {
+        setDeleting(true);
+        if (onDelete) {
+          await onDelete(emergency.id || emergency._id || '');
+        }
+        onClose();
+      } catch (err: any) {
+        Alert.alert('Error', err.message || 'Failed to delete emergency report.');
+      } finally {
+        setDeleting(false);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(
+        'Are you sure you want to delete this live emergency report? It will be permanently removed from the Care Map.'
+      );
+      if (confirmed) {
+        doDelete();
+      }
+    } else {
+      Alert.alert(
+        'Delete Live Report',
+        'Are you sure you want to delete this emergency report? This will permanently remove the incident from the Care Map.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Delete', style: 'destructive', onPress: doDelete },
+        ]
+      );
+    }
+  };
+
   return (
     <Modal visible={!!emergency} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -96,21 +136,37 @@ export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, user
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg, borderColor: statusCfg.color }]}>
-                <MaterialIcons name={statusCfg.icon as any} size={14} color={statusCfg.color} />
+              <View style={styles.statusInline}>
+                <View style={[styles.statusDot, { backgroundColor: statusCfg.color }]} />
                 <Text style={[styles.statusBadgeText, { color: statusCfg.color }]}>
-                  {statusCfg.label.toUpperCase()}
+                  {statusCfg.label}
                 </Text>
               </View>
               {distanceKm !== null && (
                 <Text style={styles.distLabel}>
-                  {distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m away` : `${distanceKm} km away`}
+                  • {distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m away` : `${distanceKm} km away`}
                 </Text>
               )}
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <MaterialIcons name="close" size={22} color={Colors.onSurface} />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              {onDelete && (
+                <TouchableOpacity
+                  onPress={handleDelete}
+                  disabled={deleting}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  accessibilityLabel="Delete emergency report"
+                >
+                  {deleting ? (
+                    <ActivityIndicator size="small" color="#64748B" />
+                  ) : (
+                    <Trash2 size={19} color="#64748B" strokeWidth={1.85} />
+                  )}
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <X size={20} color={Colors.onSurface} strokeWidth={1.85} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
@@ -191,7 +247,7 @@ export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, user
               </View>
             ) : (
               <View style={styles.pendingDispatchCard}>
-                <MaterialIcons name="hourglass-top" size={20} color="#D97706" />
+                <Clock size={18} color="#64748B" strokeWidth={1.85} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.pendingTitle}>Awaiting Hospital Dispatch</Text>
                   <Text style={styles.pendingSub}>
@@ -211,7 +267,7 @@ export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, user
                       <View style={styles.timelineDot} />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.timelineStatus}>
-                          {t.status.toUpperCase()} • {new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {t.status.charAt(0).toUpperCase() + t.status.slice(1).toLowerCase()} • {new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </Text>
                         {t.note ? <Text style={styles.timelineNote}>{t.note}</Text> : null}
                       </View>
@@ -224,6 +280,23 @@ export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, user
 
           {/* Footer */}
           <View style={styles.footer}>
+            {onDelete && (
+              <TouchableOpacity
+                style={styles.deleteBtn}
+                onPress={handleDelete}
+                disabled={deleting}
+                activeOpacity={0.85}
+              >
+                {deleting ? (
+                  <ActivityIndicator size="small" color="#64748B" />
+                ) : (
+                  <>
+                    <Trash2 size={15} color="#64748B" strokeWidth={1.85} />
+                    <Text style={styles.deleteBtnText}>Delete Report</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.8}>
               <Text style={styles.closeBtnText}>Close View</Text>
             </TouchableOpacity>
@@ -271,23 +344,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  statusBadge: {
+  statusInline: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.full,
-    borderWidth: 1,
+    gap: 6,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
   statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   distLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     color: '#64748B',
   },
   scroll: {
@@ -300,11 +373,10 @@ const styles = StyleSheet.create({
   photoWrap: {
     width: '100%',
     height: 220,
-    borderRadius: Radii.lg,
+    borderRadius: Radii.md,
     overflow: 'hidden',
     backgroundColor: '#0F172A',
     position: 'relative',
-    ...Shadows.sm,
   },
   photo: {
     width: '100%',
@@ -346,7 +418,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: '#F0FDFA',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -358,17 +430,16 @@ const styles = StyleSheet.create({
   coordsSub: {
     fontSize: 11,
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 1,
   },
   directionsBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.primary,
+    backgroundColor: '#00685F',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: Radii.sm,
-    ...Shadows.sm,
   },
   directionsBtnText: {
     color: '#FFFFFF',
@@ -376,12 +447,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   infoCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
     borderRadius: Radii.md,
     padding: 14,
-    gap: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   cardLabel: {
     fontSize: 11,
@@ -389,19 +459,20 @@ const styles = StyleSheet.create({
     color: '#64748B',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
+    marginBottom: 6,
   },
   descText: {
-    fontSize: 13,
+    fontSize: 13.5,
     color: '#1E293B',
-    lineHeight: 18,
+    lineHeight: 19,
   },
   dispatchCard: {
     backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
     borderRadius: Radii.md,
     padding: 14,
-    gap: 12,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    gap: 10,
   },
   dispatchHead: {
     flexDirection: 'row',
@@ -417,15 +488,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dispatchTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#1E40AF',
   },
   dispatchHospital: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#3B82F6',
     fontWeight: '600',
-    marginTop: 1,
   },
   etaPill: {
     backgroundColor: '#2563EB',
@@ -443,26 +513,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: '#FFFFFF',
-    padding: 10,
     borderRadius: Radii.sm,
+    padding: 10,
     borderWidth: 1,
     borderColor: '#DBEAFE',
   },
   vehicleNum: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#1E293B',
   },
   driverName: {
     fontSize: 11.5,
     color: '#64748B',
-    marginTop: 2,
+    marginTop: 1,
   },
   callDriverBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#16A34A',
+    backgroundColor: '#2563EB',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: Radii.sm,
@@ -476,53 +546,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#FFFBEB',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
+    backgroundColor: '#FFFFFF',
     borderRadius: Radii.md,
     padding: 14,
+    borderWidth: 1,
+    borderColor: Colors.outlineLight,
   },
   pendingTitle: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#B45309',
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: Colors.onSurface,
   },
   pendingSub: {
-    fontSize: 11,
-    color: '#92400E',
+    fontSize: 12,
+    color: '#64748B',
     marginTop: 2,
-    lineHeight: 15,
+    lineHeight: 17,
   },
   timelineCard: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
     borderRadius: Radii.md,
     padding: 14,
-    gap: 10,
+    borderWidth: 1,
+    borderColor: Colors.outlineLight,
   },
   timelineList: {
     gap: 10,
+    marginTop: 6,
   },
   timelineItem: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
+    gap: 10,
   },
   timelineDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
     backgroundColor: Colors.primary,
-    marginTop: 4,
+    marginTop: 5,
   },
   timelineStatus: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#334155',
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: Colors.onSurface,
   },
   timelineNote: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748B',
     marginTop: 1,
   },
@@ -530,6 +599,23 @@ const styles = StyleSheet.create({
     padding: 16,
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
+    gap: 10,
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingVertical: 11,
+    borderRadius: Radii.md,
+  },
+  deleteBtnText: {
+    color: '#64748B',
+    fontSize: 13,
+    fontWeight: '700',
   },
   closeBtn: {
     backgroundColor: '#F1F5F9',

@@ -6,6 +6,7 @@
 import React, { useState, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View, TouchableOpacity, Alert, Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { Clock, UserPlus, Hourglass, Stethoscope, CheckCircle2, Hospital } from 'lucide-react-native';
 import { Colors, Radii, Shadows, Spacing } from '../constants/theme';
 import { Appointment, Patient, Referral, DoctorProfileData } from '../types';
 import { Avatar, Badge, Button, Card, Chip, SectionHeader, ClinicalLoadingScreen } from '../components/ui';
@@ -107,7 +108,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
         <View style={styles.heroFooterRow}>
           <View style={styles.shiftTimeWrap}>
-            <MaterialIcons name="schedule" size={15} color="#CBD5E1" />
+            <Clock size={13} color="#CBD5E1" strokeWidth={1.85} />
             <Text style={styles.shiftTimeText}>Shift: 09:00 AM – 05:00 PM • Room 4</Text>
           </View>
           <TouchableOpacity
@@ -115,8 +116,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
             onPress={() => onOpenQueue()}
             activeOpacity={0.85}
           >
-            <MaterialIcons name="person-add" size={14} color={Colors.white} />
-            <Text style={styles.walkInBtnText}>+ Walk-In</Text>
+            <UserPlus size={13} color={Colors.white} strokeWidth={2} />
+            <Text style={styles.walkInBtnText}>Walk-In</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -134,10 +135,10 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           activeOpacity={0.75}
         >
           <View style={styles.metricCardHead}>
-            <View style={[styles.metricIconBox, { backgroundColor: '#EFFDFF' }]}>
-              <MaterialIcons name="hourglass-empty" size={18} color={Colors.primary} />
+            <View style={styles.metricIconBox}>
+              <Hourglass size={15} color={Colors.onSurfaceVariant} strokeWidth={1.85} />
             </View>
-            <Text style={[styles.metricValue, { color: Colors.primary }]}>{waitingCount}</Text>
+            <Text style={styles.metricValue}>{waitingCount}</Text>
           </View>
           <Text style={styles.metricLabel}>Waiting in OPD</Text>
           <Text style={styles.metricSub}>Avg wait ~12 min</Text>
@@ -145,7 +146,7 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
 
         {/* In Consult Card */}
         <TouchableOpacity
-          style={[styles.metricCard, inConsultCount > 0 && { borderColor: Colors.primary, backgroundColor: Colors.primaryLight }]}
+          style={[styles.metricCard, inConsultCount > 0 && styles.metricCardActive]}
           onPress={() => {
             if (activeConsultation) onStartConsult(activeConsultation.id);
             else onOpenQueue();
@@ -153,10 +154,10 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           activeOpacity={0.75}
         >
           <View style={styles.metricCardHead}>
-            <View style={[styles.metricIconBox, { backgroundColor: Colors.primaryLight }]}>
-              <MaterialIcons name="medical-services" size={18} color={Colors.primary} />
+            <View style={styles.metricIconBox}>
+              <Stethoscope size={15} color={Colors.onSurfaceVariant} strokeWidth={1.85} />
             </View>
-            <Text style={[styles.metricValue, { color: Colors.primary }]}>{inConsultCount}</Text>
+            <Text style={styles.metricValue}>{inConsultCount}</Text>
           </View>
           <Text style={styles.metricLabel}>In Consultation</Text>
           <Text style={styles.metricSub}>{inConsultCount > 0 ? 'Active room' : 'Desk free'}</Text>
@@ -169,10 +170,10 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           activeOpacity={0.75}
         >
           <View style={styles.metricCardHead}>
-            <View style={[styles.metricIconBox, { backgroundColor: Colors.tertiaryContainer }]}>
-              <MaterialIcons name="check-circle-outline" size={18} color={Colors.tertiary} />
+            <View style={styles.metricIconBox}>
+              <CheckCircle2 size={15} color={Colors.onSurfaceVariant} strokeWidth={1.85} />
             </View>
-            <Text style={[styles.metricValue, { color: Colors.tertiary }]}>{doneCount}</Text>
+            <Text style={styles.metricValue}>{doneCount}</Text>
           </View>
           <Text style={styles.metricLabel}>Completed</Text>
           <Text style={styles.metricSub}>Charts signed</Text>
@@ -185,8 +186,8 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
           activeOpacity={0.75}
         >
           <View style={styles.metricCardHead}>
-            <View style={[styles.metricIconBox, { backgroundColor: Colors.surfaceContainerLow }]}>
-              <MaterialIcons name="local-hospital" size={18} color={Colors.secondary} />
+            <View style={styles.metricIconBox}>
+              <Hospital size={15} color={Colors.onSurfaceVariant} strokeWidth={1.85} />
             </View>
             <Text style={[styles.metricValue, { color: Colors.secondary }]}>{pendingReferrals}</Text>
           </View>
@@ -211,22 +212,24 @@ export const TodayScreen: React.FC<TodayScreenProps> = ({
                     {ref.hospitalName ? ` • ${ref.hospitalName}` : ''} • {ref.createdAt}
                   </Text>
                 </View>
-                <Badge
-                  label={
-                    ref.status === 'pending'
-                      ? 'Awaiting Response'
-                      : ref.status === 'accepted'
-                        ? 'Accepted'
-                        : 'Rejected'
-                  }
-                  tone={
-                    ref.status === 'pending'
-                      ? 'navy'
-                      : ref.status === 'accepted'
-                        ? 'success'
-                        : 'danger'
-                  }
-                />
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: '600',
+                    color:
+                      ref.status === 'pending'
+                        ? '#64748B'
+                        : ref.status === 'accepted'
+                        ? Colors.tertiary
+                        : Colors.error,
+                  }}
+                >
+                  {ref.status === 'pending'
+                    ? 'Awaiting response'
+                    : ref.status === 'accepted'
+                    ? 'Accepted'
+                    : 'Rejected'}
+                </Text>
               </View>
             </Card>
           ))}
@@ -633,10 +636,9 @@ const styles = StyleSheet.create({
   /* Hero Card */
   heroCard: {
     backgroundColor: Colors.secondary,
-    borderRadius: Radii.xl,
+    borderRadius: Radii.lg,
     padding: 16,
     gap: 12,
-    ...Shadows.md,
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -648,16 +650,17 @@ const styles = StyleSheet.create({
   },
   heroFacilityName: {
     fontSize: 10.5,
-    fontWeight: '700',
-    color: '#95F1FF',
+    fontWeight: '600',
+    color: '#94A3B8',
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
   },
   heroDocName: {
     fontSize: 19,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Colors.white,
     marginTop: 2,
+    letterSpacing: -0.2,
   },
   heroDocSub: {
     fontSize: 11.5,
@@ -668,12 +671,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.full,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
+    paddingVertical: 3,
   },
   statusDot: {
     width: 6,
@@ -682,9 +680,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#34D399',
   },
   statusPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.white,
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: '#E2E8F0',
   },
   heroDivider: {
     height: 1,
@@ -728,34 +726,35 @@ const styles = StyleSheet.create({
   metricCard: {
     width: 142,
     backgroundColor: Colors.white,
-    borderRadius: Radii.lg,
+    borderRadius: Radii.md,
     padding: 12,
     borderWidth: 1,
     borderColor: Colors.outlineLight,
     gap: 2,
-    ...Shadows.sm,
   },
   metricCardActive: {
-    borderColor: Colors.primary,
+    borderColor: Colors.secondary,
     borderWidth: 1.5,
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: Colors.white,
   },
   metricCardHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   metricIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 28,
+    height: 28,
+    borderRadius: Radii.sm,
+    backgroundColor: Colors.surfaceContainerLow,
     alignItems: 'center',
     justifyContent: 'center',
   },
   metricValue: {
     fontSize: 22,
-    fontWeight: '800',
+    fontWeight: '700',
+    color: Colors.onSurface,
   },
   metricLabel: {
     fontSize: 12,
@@ -802,15 +801,15 @@ const styles = StyleSheet.create({
   spotlightResumeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     backgroundColor: Colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: Radii.full,
+    borderRadius: Radii.sm,
   },
   spotlightResumeText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     color: Colors.white,
   },
 
@@ -852,8 +851,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   patientCardInConsult: {
-    borderColor: Colors.secondaryContainer,
-    borderWidth: 1.5,
+    borderColor: Colors.outlineLight,
+    borderWidth: 1,
   },
   patientCardDone: {
     opacity: 0.8,
@@ -878,17 +877,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.surfaceContainerLow,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radii.full,
-    borderWidth: 1,
-    borderColor: Colors.outlineLight,
   },
   modeTimeText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: Colors.secondary,
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
   },
   patientDemographics: {
     fontSize: 11,

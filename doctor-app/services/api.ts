@@ -9,48 +9,23 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+const RENDER_API_URL = 'https://ruralcare-api-d6c9.onrender.com';
+
 function resolveInitialApiBase(): string {
   if (typeof window !== 'undefined' && window.location) {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get('apiUrl');
     if (fromQuery) return fromQuery.replace(/\/+$/, '');
-    const hostname = window.location.hostname;
-    if (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname.startsWith('192.168.') ||
-      hostname.startsWith('10.') ||
-      hostname.startsWith('172.')
-    ) {
-      return `http://${hostname}:4000`;
-    }
   }
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
   if (envUrl && envUrl.trim()) return envUrl.trim().replace(/\/+$/, '');
-  return 'https://ruralcare-sia2.onrender.com';
+  return RENDER_API_URL;
 }
 
-const isNative = Platform.OS !== 'web';
-
-const localHostCandidates = typeof window !== 'undefined' && window.location?.hostname
-  ? [
-      `http://${window.location.hostname}:4000`,
-      'http://localhost:4000',
-      'http://127.0.0.1:4000',
-    ]
-  : ['http://localhost:4000', 'http://127.0.0.1:4000'];
-
-const CANDIDATE_HOSTS = isNative
-  ? [
-      resolveInitialApiBase(),
-      'http://10.0.2.2:4000',
-      'https://ruralcare-sia2.onrender.com',
-    ].filter(Boolean) as string[]
-  : [
-      resolveInitialApiBase(),
-      ...localHostCandidates,
-      'https://ruralcare-sia2.onrender.com',
-    ].filter((val, idx, arr) => arr.indexOf(val) === idx && Boolean(val)) as string[];
+const CANDIDATE_HOSTS = [
+  resolveInitialApiBase(),
+  RENDER_API_URL,
+].filter((val, idx, arr) => arr.indexOf(val) === idx && Boolean(val)) as string[];
 
 let activeApiBase = resolveInitialApiBase();
 

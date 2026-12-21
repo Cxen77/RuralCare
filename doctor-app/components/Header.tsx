@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Text, StyleSheet, View, TouchableOpacity } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Building2, ChevronDown, Bell } from 'lucide-react-native';
 import { Colors, Radii, Shadows, Spacing } from '../constants/theme';
 import { DoctorProfileData } from '../types';
 import { Avatar, Badge, IconButton } from './ui';
@@ -103,23 +103,25 @@ export const Header: React.FC<HeaderProps> = ({
               accessibilityLabel="Change Clinic Location"
             >
               <View style={styles.locationRow}>
-                <MaterialIcons name="local-hospital" size={13} color={Colors.primary} />
+                <Building2 size={12} color={Colors.onSurfaceVariant} strokeWidth={1.85} />
                 <Text style={styles.locationText} numberOfLines={1}>
                   {facilityName} • {clinicLocation.address.split(',')[0]}
                 </Text>
-                <MaterialIcons name="arrow-drop-down" size={14} color={Colors.onSurfaceVariant} />
+                <ChevronDown size={13} color={Colors.onSurfaceVariant} strokeWidth={2} />
               </View>
             </TouchableOpacity>
           </View>
         </View>
 
         <View style={styles.rightActions}>
-          <IconButton
-            icon="notifications-none"
-            size="md"
-            variant="primarySoft"
+          <TouchableOpacity
             onPress={onBellPress}
-          />
+            activeOpacity={0.65}
+            accessibilityLabel="Notifications"
+            style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.surfaceContainerLow, borderWidth: 1, borderColor: Colors.outlineLight }}
+          >
+            <Bell size={18} color={Colors.secondary} strokeWidth={1.85} />
+          </TouchableOpacity>
           <View style={styles.bellBadge}>
             <Badge dot tone="danger" />
           </View>
@@ -142,6 +144,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    width: '100%',
+    overflow: 'hidden',
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
     backgroundColor: Colors.surface,
@@ -153,10 +157,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   titleWrapper: {
     justifyContent: 'center',
     flex: 1,
+    minWidth: 0,
   },
   nameRow: {
     flexDirection: 'row',
@@ -196,14 +203,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     marginTop: 2,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   locationText: {
     fontSize: 11,
     color: Colors.onSurfaceVariant,
     fontWeight: '500',
+    flexShrink: 1,
+    minWidth: 0,
   },
   rightActions: {
     position: 'relative',
+    flexShrink: 0,
   },
   bellBadge: {
     position: 'absolute',

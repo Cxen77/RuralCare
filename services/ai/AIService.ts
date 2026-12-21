@@ -34,7 +34,7 @@ export interface AIProvider {
 export class OnlineAIProvider implements AIProvider {
   async processInput(userInput: string, history: { sender: string; text: string }[], location?: { latitude: number; longitude: number }, conversationId?: string): Promise<any> {
     const startTime = Date.now();
-    const targetUrl = `${apiClient.getActiveBaseUrl?.() || 'https://ruralcare-sia2.onrender.com'}/api/ai/chat`;
+    const targetUrl = `${apiClient.getActiveBaseUrl?.() || 'https://ruralcare-api-d6c9.onrender.com'}/api/ai/chat`;
     console.log(`[AI DEBUG] mode=online url=${targetUrl} requestStarted=${new Date(startTime).toISOString()}`);
 
     try {

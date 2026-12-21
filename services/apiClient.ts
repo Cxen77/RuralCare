@@ -8,26 +8,23 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+const RENDER_API_URL = 'https://ruralcare-api-d6c9.onrender.com';
+
 function resolveInitialApiBase(): string {
   if (typeof window !== 'undefined' && window.location) {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get('apiUrl');
     if (fromQuery) return fromQuery.replace(/\/+$/, '');
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      return 'http://localhost:4000';
-    }
   }
-  return (process.env.EXPO_PUBLIC_API_URL || 'https://ruralcare-sia2.onrender.com').replace(/\/+$/, '');
+  const envUrl = process.env.EXPO_PUBLIC_API_URL;
+  if (envUrl && envUrl.trim()) return envUrl.trim().replace(/\/+$/, '');
+  return RENDER_API_URL;
 }
 
 const CANDIDATE_HOSTS = [
   resolveInitialApiBase(),
-  'https://ruralcare-sia2.onrender.com',
-  'http://localhost:4000',
-  'http://127.0.0.1:4000',
-  'http://192.168.1.107:4000',
-  'http://192.168.1.11:4000',
-].filter(Boolean) as string[];
+  RENDER_API_URL,
+].filter((val, idx, arr) => arr.indexOf(val) === idx && Boolean(val)) as string[];
 
 let activeApiBase = resolveInitialApiBase();
 
@@ -287,6 +284,11 @@ export const apiClient = {
   getAmbulances: (params: { hospitalId?: string; status?: string } = {}) =>
     request<any[]>('GET', `/ambulances${query(params)}`),
   requestAmbulance: (data: unknown) => request<any>('POST', '/ambulances/request', data),
+
+  // Emergencies
+  getNearbyEmergencies: (lat?: number, lng?: number, radiusKm = 50) =>
+    request<any[]>('GET', `/emergencies/nearby${query({ lat: lat?.toString(), lng: lng?.toString(), radiusKm: radiusKm.toString() })}`),
+  deleteEmergency: (id: string) => request<any>('DELETE', `/emergencies/${id}`),
 
   // Notifications
   getNotifications: (params: { recipientId?: string; unread?: string; read?: string } = {}) =>

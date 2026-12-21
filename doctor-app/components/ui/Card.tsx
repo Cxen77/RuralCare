@@ -19,7 +19,7 @@ export const Card: React.FC<CardProps> = ({
   padding = Spacing.md,
   radius = Radii.lg,
   bordered = true,
-  elevation = 'sm',
+  elevation = 'none',
   style,
   children,
 }) => {
