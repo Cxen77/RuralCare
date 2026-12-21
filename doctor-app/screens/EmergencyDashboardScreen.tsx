@@ -14,7 +14,7 @@ import {
   Platform,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { ShieldCheck } from 'lucide-react-native';
+import { ShieldCheck, MapPin, Navigation, CheckCircle2, Trash2, Ambulance, AlertTriangle } from 'lucide-react-native';
 import { io } from 'socket.io-client/dist/socket.io.js';
 import { Colors, Radii, Spacing, Shadows } from '../constants/theme';
 import { api } from '../services/api';
@@ -374,20 +374,32 @@ export const EmergencyDashboardScreen: React.FC = () => {
             const incId = incident.id || incident._id;
             return (
               <View key={incId} style={styles.incidentCard}>
-                {/* Header: Type, Severity, Time */}
+                {/* Header: Type, Severity */}
                 <View style={styles.incidentHead}>
                   <View style={styles.incidentTypeWrap}>
-                    <MaterialIcons name="local-hospital" size={18} color="#00685F" />
+                    <AlertTriangle size={16} color={Colors.onSurface} strokeWidth={1.85} />
                     <Text style={styles.incidentTypeName}>
-                      {incident.emergencyType.replace(/_/g, ' ').toUpperCase()}
+                      {incident.emergencyType
+                        .replace(/_/g, ' ')
+                        .replace(/\b\w/g, (c) => c.toUpperCase())}
                     </Text>
                   </View>
 
-                  <View style={[styles.sevBadge, { backgroundColor: sev.bg, borderColor: sev.border }]}>
-                    <Text style={[styles.sevBadgeText, { color: sev.text }]}>
-                      {(incident.severity || 'high').toUpperCase()}
-                    </Text>
-                  </View>
+                  <Text
+                    style={[
+                      styles.sevBadgeText,
+                      {
+                        color:
+                          incident.severity === 'critical'
+                            ? '#DC2626'
+                            : incident.severity === 'high'
+                            ? '#B45309'
+                            : '#64748B',
+                      },
+                    ]}
+                  >
+                    {(incident.severity || 'high').charAt(0).toUpperCase() + (incident.severity || 'high').slice(1)}
+                  </Text>
                 </View>
 
                 {/* Main Content: Photo Thumbnail + Details */}
@@ -399,9 +411,12 @@ export const EmergencyDashboardScreen: React.FC = () => {
                   />
 
                   <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={styles.incidentAddress} numberOfLines={2}>
-                      📍 {incident.address || `${incident.latitude.toFixed(4)}, ${incident.longitude.toFixed(4)}`}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 5 }}>
+                      <MapPin size={14} color="#64748B" strokeWidth={1.85} style={{ marginTop: 2 }} />
+                      <Text style={[styles.incidentAddress, { flex: 1 }]} numberOfLines={2}>
+                        {incident.address || `${incident.latitude.toFixed(4)}, ${incident.longitude.toFixed(4)}`}
+                      </Text>
+                    </View>
 
                     {incident.description ? (
                       <Text style={styles.incidentDesc} numberOfLines={3}>
@@ -431,9 +446,9 @@ export const EmergencyDashboardScreen: React.FC = () => {
                   <TouchableOpacity
                     style={styles.mapBtn}
                     onPress={() => openDirections(incident.latitude, incident.longitude)}
-                    activeOpacity={0.8}
+                    activeOpacity={0.75}
                   >
-                    <MaterialIcons name="directions" size={16} color={Colors.primary} />
+                    <Navigation size={14} color={Colors.onSurface} strokeWidth={1.85} />
                     <Text style={styles.mapBtnText}>Directions</Text>
                   </TouchableOpacity>
 
@@ -442,9 +457,9 @@ export const EmergencyDashboardScreen: React.FC = () => {
                       style={styles.verifyBtn}
                       onPress={() => handleVerify(incident)}
                       disabled={actionLoading}
-                      activeOpacity={0.8}
+                      activeOpacity={0.75}
                     >
-                      <MaterialIcons name="verified" size={16} color="#EA580C" />
+                      <CheckCircle2 size={14} color={Colors.onSurface} strokeWidth={1.85} />
                       <Text style={styles.verifyBtnText}>Verify</Text>
                     </TouchableOpacity>
                   )}
@@ -456,8 +471,8 @@ export const EmergencyDashboardScreen: React.FC = () => {
                       disabled={actionLoading}
                       activeOpacity={0.8}
                     >
-                      <MaterialIcons name="send" size={16} color="#FFFFFF" />
-                      <Text style={styles.dispatchBtnText}>Dispatch Ambulance</Text>
+                      <Ambulance size={15} color="#FFFFFF" strokeWidth={1.85} />
+                      <Text style={styles.dispatchBtnText}>Dispatch</Text>
                     </TouchableOpacity>
                   )}
 
@@ -499,7 +514,7 @@ export const EmergencyDashboardScreen: React.FC = () => {
                     activeOpacity={0.8}
                     accessibilityLabel="Delete report"
                   >
-                    <MaterialIcons name="delete-outline" size={16} color="#64748B" />
+                    <Trash2 size={14} color="#64748B" strokeWidth={1.85} />
                     <Text style={styles.deleteIncidentBtnText}>Delete</Text>
                   </TouchableOpacity>
                 </View>
@@ -825,34 +840,34 @@ const styles = StyleSheet.create({
   mapBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: Radii.sm,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Colors.primary,
+    borderColor: Colors.outlineLight,
   },
   mapBtnText: {
-    color: Colors.primary,
-    fontSize: 11.5,
-    fontWeight: '700',
+    color: Colors.onSurface,
+    fontSize: 12,
+    fontWeight: '600',
   },
   verifyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: Radii.sm,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#FED7AA',
+    borderColor: Colors.outlineLight,
   },
   verifyBtnText: {
-    color: '#B45309',
-    fontSize: 11.5,
-    fontWeight: '700',
+    color: Colors.onSurface,
+    fontSize: 12,
+    fontWeight: '600',
   },
   dispatchBtn: {
     flexDirection: 'row',

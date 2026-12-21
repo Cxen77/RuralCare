@@ -1,12 +1,19 @@
 const express = require('express');
+const multer = require('multer');
 const { ok } = require('../utils/response');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { AIService } = require('../services/ai.service');
+const sarvamService = require('../services/sarvam.service');
 const Conversation = require('../models/Conversation');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 
 const router = express.Router();
+
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
+});
 
 function handleAiError(err) {
   if (err instanceof ApiError) return err;
@@ -59,6 +66,102 @@ router.post(
       console.error('[AI CHAT ERROR]', err.message);
       throw handleAiError(err);
     }
+  })
+);
+
+/**
+ * POST /api/ai/voice
+ * Full voice agent turn: Sarvam STT -> RuralCare AI Agent -> Sarvam TTS.
+ */
+router.post(
+  '/voice',
+  optionalAuth,
+  audioUpload.single('audio'),
+  asyncHandler(async (req, res) => {
+    const { conversationId, languageCode = 'unknown', patientId } = req.body || {};
+    let location = null;
+    let history = [];
+    try {
+      if (req.body?.location) location = JSON.parse(req.body.location);
+    } catch {}
+    try {
+      if (req.body?.history) history = JSON.parse(req.body.history);
+    } catch {}
+
+    let transcript = (req.body?.transcript || '').trim();
+    let detectedLanguage = languageCode === 'unknown' ? 'en-IN' : languageCode;
+
+    if (!transcript) {
+      if (!req.file) {
+        throw new ApiError(400, 'AUDIO_REQUIRED', 'Audio recording or transcript is required.');
+      }
+      if (!sarvamService.isConfigured()) {
+        throw new ApiError(503, 'SARVAM_NOT_CONFIGURED', 'Sarvam AI voice service is not configured on the server.');
+      }
+      const stt = await sarvamService.speechToText(
+        req.file.buffer,
+        req.file.originalname || 'voice.webm',
+        req.file.mimetype || 'audio/webm',
+        languageCode
+      );
+      transcript = stt.transcript;
+      detectedLanguage = stt.languageCode || detectedLanguage;
+    }
+
+    if (!transcript) {
+      return ok(res, {
+        transcript: '',
+        detectedLanguage,
+        message: 'I did not catch that. Could you please speak again?',
+        audioBase64: null,
+      });
+    }
+
+    const user = req.user || (patientId ? { patientId } : null);
+    const result = await AIService.chatTurn({
+      message: transcript,
+      conversationId,
+      location,
+      user,
+      history,
+    });
+
+    let audioBase64 = null;
+    if (sarvamService.isConfigured() && result?.message) {
+      try {
+        const tts = await sarvamService.textToSpeech(result.message, detectedLanguage);
+        audioBase64 = tts.audioBase64;
+      } catch (ttsErr) {
+        console.warn('[SARVAM TTS WARN]', ttsErr.message);
+      }
+    }
+
+    return ok(res, {
+      ...result,
+      transcript,
+      detectedLanguage,
+      audioBase64,
+    });
+  })
+);
+
+/**
+ * POST /api/ai/tts
+ * Convert assistant reply text to base64 WAV via Sarvam Bulbul TTS.
+ */
+router.post(
+  '/tts',
+  optionalAuth,
+  asyncHandler(async (req, res) => {
+    const { text, languageCode = 'en-IN', speaker = 'shubh' } = req.body || {};
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      throw new ApiError(400, 'INVALID_INPUT', 'Field "text" is required.');
+    }
+    if (!sarvamService.isConfigured()) {
+      throw new ApiError(503, 'SARVAM_NOT_CONFIGURED', 'Sarvam AI voice service is not configured.');
+    }
+    const tts = await sarvamService.textToSpeech(text.trim(), languageCode, speaker);
+    return ok(res, tts);
   })
 );
 

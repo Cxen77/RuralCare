@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { ShieldCheck, Eye, Pencil } from 'lucide-react-native';
 import { Colors, Radii, Shadows, Spacing } from '../../constants/theme';
 import { useCarePlatform } from '../../context/CarePlatformContext';
 import { useAuth } from '../../context/AuthContext';
@@ -145,22 +146,22 @@ export const PatientProfileScreen: React.FC = () => {
 
       {/* Health Info & Health Passport */}
       <SectionHeader title="Health Information & Passport" />
-      <Card padding={18} radius={Radii.xl} style={styles.passportCard}>
+      <Card padding={16} radius={Radii.lg} style={styles.passportCard}>
         <View style={styles.passportHeader}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-            <View style={styles.passportIconCircle}>
-              <MaterialIcons name="health-and-safety" size={22} color={Colors.primary} />
+            <View style={styles.passportIconBox}>
+              <ShieldCheck size={20} color={Colors.secondary} strokeWidth={1.75} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.passportTitle}>Digital Health Passport</Text>
               <Text style={styles.passportSub} numberOfLines={2}>
-                Longitudinal record & clinical continuity across consultations
+                Medical summary & emergency details
               </Text>
             </View>
           </View>
-          <View style={styles.activeTagBadge}>
-            <MaterialIcons name="check-circle" size={12} color="#16A34A" />
-            <Text style={styles.activeTagBadgeText}>ACTIVE</Text>
+          <View style={styles.activeStatusRow}>
+            <View style={styles.activeStatusDot} />
+            <Text style={styles.activeStatusText}>Active</Text>
           </View>
         </View>
 
@@ -246,25 +247,24 @@ export const PatientProfileScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Action Buttons - Equal Sized */}
+        {/* Action Buttons - Clean Balanced Flat */}
         <View style={styles.healthActionRow}>
-          <View style={{ flex: 1 }}>
-            <Button
-              label="View"
-              icon="visibility"
-              block
-              onPress={() => setHealthPassportVisible(true)}
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button
-              label="Edit"
-              icon="edit"
-              variant="outline"
-              block
-              onPress={() => setEditHealthInfoVisible(true)}
-            />
-          </View>
+          <TouchableOpacity
+            style={styles.passportBtnPrimary}
+            onPress={() => setHealthPassportVisible(true)}
+            activeOpacity={0.8}
+          >
+            <Eye size={16} color={Colors.white} strokeWidth={1.85} />
+            <Text style={styles.passportBtnPrimaryText}>View</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.passportBtnOutline}
+            onPress={() => setEditHealthInfoVisible(true)}
+            activeOpacity={0.8}
+          >
+            <Pencil size={15} color={Colors.onSurface} strokeWidth={1.85} />
+            <Text style={styles.passportBtnOutlineText}>Edit</Text>
+          </TouchableOpacity>
         </View>
       </Card>
 
@@ -389,20 +389,19 @@ const styles = StyleSheet.create({
   passportCard: {
     backgroundColor: Colors.white,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 14,
-    ...Shadows.sm,
+    borderColor: Colors.outlineLight,
+    gap: 12,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 9,
+    paddingVertical: 11,
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
-  infoLabel: { fontSize: 12, fontWeight: '600', color: '#64748B' },
-  infoValue: { fontSize: 13, fontWeight: '600', color: '#0F172A', flex: 1, textAlign: 'right', marginLeft: 12 },
+  infoLabel: { fontSize: 13, fontWeight: '500', color: '#64748B' },
+  infoValue: { fontSize: 13, fontWeight: '500', color: '#0F172A', flex: 1, textAlign: 'right', marginLeft: 12 },
   passportHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -411,57 +410,83 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
   },
-  passportIconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(8, 127, 140, 0.08)',
+  passportIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: Radii.sm,
+    backgroundColor: Colors.surfaceContainerLow,
     borderWidth: 1,
-    borderColor: 'rgba(8, 127, 140, 0.16)',
+    borderColor: Colors.outlineLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   passportTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15.5,
+    fontWeight: '600',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
   passportSub: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#64748B',
     lineHeight: 16,
-    marginTop: 2,
+    marginTop: 1,
   },
-  activeTagBadge: {
+  activeStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
+    gap: 5,
   },
-  activeTagBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
+  activeStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#16A34A',
+  },
+  activeStatusText: {
+    fontSize: 12,
+    fontWeight: '500',
     color: '#15803D',
-    letterSpacing: 0.5,
   },
   healthSummaryBox: {
-    backgroundColor: '#F8FAFC',
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    paddingVertical: 0,
   },
   healthActionRow: {
     flexDirection: 'row',
     gap: 10,
     marginTop: 4,
+  },
+  passportBtnPrimary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 42,
+    borderRadius: Radii.sm,
+    backgroundColor: Colors.primary,
+  },
+  passportBtnPrimaryText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: Colors.white,
+  },
+  passportBtnOutline: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 42,
+    borderRadius: Radii.sm,
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.outlineLight,
+  },
+  passportBtnOutlineText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: Colors.onSurface,
   },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   toggleIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },

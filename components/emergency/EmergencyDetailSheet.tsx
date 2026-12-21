@@ -50,6 +50,8 @@ interface Props {
   emergency: EmergencyData | null;
   onClose: () => void;
   onDelete?: (emergencyId: string) => Promise<void> | void;
+  onShowRoute?: (emergency: EmergencyData) => void;
+  isRouteActive?: boolean;
   userCoords?: { latitude: number; longitude: number } | null;
 }
 
@@ -70,7 +72,7 @@ function formatEmergencyType(type: string): string {
   }
 }
 
-export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, onDelete, userCoords }) => {
+export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, onDelete, onShowRoute, isRouteActive, userCoords }) => {
   const [deleting, setDeleting] = useState(false);
 
   if (!emergency) return null;
@@ -196,7 +198,39 @@ export const EmergencyDetailSheet: React.FC<Props> = ({ emergency, onClose, onDe
                   {emergency.latitude.toFixed(5)}, {emergency.longitude.toFixed(5)}
                 </Text>
               </View>
-              <TouchableOpacity style={styles.directionsBtn} onPress={handleDirections} activeOpacity={0.8}>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              {onShowRoute && (
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    paddingVertical: 10,
+                    borderRadius: Radii.sm,
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: Colors.outlineLight,
+                  }}
+                  onPress={() => onShowRoute(emergency)}
+                  activeOpacity={0.75}
+                >
+                  <MaterialIcons name="route" size={16} color={Colors.primary} />
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: Colors.primary }}>
+                    {isRouteActive ? 'Hide route' : 'Show route'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={[styles.directionsBtn, { flex: 1, justifyContent: 'center', paddingVertical: 10 }]}
+                onPress={() => {
+                  handleDirections();
+                  onClose();
+                }}
+                activeOpacity={0.8}
+              >
                 <MaterialIcons name="directions" size={16} color="#FFFFFF" />
                 <Text style={styles.directionsBtnText}>Directions</Text>
               </TouchableOpacity>

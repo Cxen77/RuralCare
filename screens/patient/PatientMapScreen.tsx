@@ -494,6 +494,40 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
     }
   };
 
+  const handleShowEmergencyRoute = async (emg: EmergencyData) => {
+    if (!emg || !patient) return;
+    const eKey = `emg-${emg.id || emg._id}`;
+    if (route && routeDoctorIdRef.current === eKey) {
+      setRoute(null);
+      routeDoctorIdRef.current = null;
+      setSelectedEmergency(null);
+      return;
+    }
+    if (
+      !isValidCoordinate(patient.latitude, patient.longitude) ||
+      !isValidCoordinate(emg.latitude, emg.longitude)
+    ) {
+      setRouteError(true);
+      return;
+    }
+    setRouteLoading(true);
+    setRouteError(false);
+    const coords = await fetchRouteGeometry(
+      patient.latitude as number,
+      patient.longitude as number,
+      emg.latitude,
+      emg.longitude
+    );
+    setRouteLoading(false);
+    if (coords) {
+      routeDoctorIdRef.current = eKey;
+      setRoute({ coordinates: coords });
+      setSelectedEmergency(null);
+    } else {
+      setRouteError(true);
+    }
+  };
+
   const handleLocationConfirmed = (loc: ConfirmedLocation) => {
     updatePatientProfile({
       latitude: loc.latitude,
@@ -949,6 +983,8 @@ export const PatientMapScreen: React.FC<Props> = ({ focusDoctorId, onOpenBooking
         emergency={selectedEmergency}
         onClose={() => setSelectedEmergency(null)}
         onDelete={handleDeleteEmergency}
+        onShowRoute={handleShowEmergencyRoute}
+        isRouteActive={Boolean(selectedEmergency && route && routeDoctorIdRef.current === `emg-${selectedEmergency.id || selectedEmergency._id}`)}
         userCoords={patient ? { latitude: patient.latitude, longitude: patient.longitude } : { latitude: center.lat, longitude: center.lng }}
       />
     </View>

@@ -9,7 +9,8 @@ import {
   KeyboardAvoidingView, Platform, TouchableOpacity, Alert, Modal, ActivityIndicator,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { RotateCcw, History, Stethoscope, ArrowUp } from 'lucide-react-native';
+import { RotateCcw, History, Stethoscope, ArrowUp, AudioLines } from 'lucide-react-native';
+import { VoiceAgentModal, VoiceTurnResult } from '../../components/ai/VoiceAgentModal';
 import { Colors, Radii, Shadows, Spacing } from '../../constants/theme';
 import { useCarePlatform } from '../../context/CarePlatformContext';
 import { AIService } from '../../services/ai/AIService';
@@ -110,6 +111,7 @@ interface ChatMessage {
 export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking }) => {
   const { doctors, bookAppointment, patient, isOnline } = useCarePlatform();
   const aiMode: 'online' | 'offline' = 'online';
+  const [showVoiceModal, setShowVoiceModal] = useState(false);
 
   // Chat state
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -778,6 +780,22 @@ export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking
                 onSubmitEditing={() => handleSendMessage()}
               />
               <TouchableOpacity
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: '#E2E8F0',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 6,
+                }}
+                onPress={() => setShowVoiceModal(true)}
+                activeOpacity={0.75}
+                accessibilityLabel="Start voice agent"
+              >
+                <AudioLines size={17} color={Colors.secondary} strokeWidth={2} />
+              </TouchableOpacity>
+              <TouchableOpacity
                 style={[styles.sendBtn, !inputText.trim() && styles.sendBtnDisabled]}
                 onPress={() => handleSendMessage()}
                 disabled={!inputText.trim()}
@@ -789,6 +807,50 @@ export const PatientTriageScreen: React.FC<Props> = ({ onNavigate, onOpenBooking
           </View>
         </View>
     </KeyboardAvoidingView>
+
+    {/* Gemini Live-style Sarvam AI Voice Agent Modal */}
+    <VoiceAgentModal
+      visible={showVoiceModal}
+      onClose={() => setShowVoiceModal(false)}
+      conversationId={conversationId}
+      location={
+        patient?.latitude != null && patient?.longitude != null
+          ? { latitude: patient.latitude, longitude: patient.longitude }
+          : null
+      }
+      history={messages.slice(-8).map(m => ({ role: m.sender === 'user' ? 'user' : 'assistant', text: m.text }))}
+      onConversationId={(id) => setConversationId(id)}
+      onTurnComplete={(turn: VoiceTurnResult) => {
+        const now = formatTime();
+        const raw = turn.raw || {};
+        const doc = Array.isArray(raw.doctors) && raw.doctors.length > 0 ? raw.doctors[0] : null;
+        setMessages(prev => [
+          ...prev,
+          ...(turn.transcript
+            ? [{ id: `v-u-${Date.now()}`, sender: 'user' as const, text: turn.transcript, time: now }]
+            : []),
+          {
+            id: `v-a-${Date.now() + 1}`,
+            sender: 'ai' as const,
+            text: turn.reply,
+            time: now,
+            source: 'online_ai' as const,
+            ...(doc
+              ? {
+                  doctorCard: {
+                    id: doc.id,
+                    name: doc.name,
+                    specialty: doc.specialty || 'General Medicine',
+                    clinic: doc.clinicName || 'Ramnagar PHC',
+                    distance: doc.distanceKm != null ? `${doc.distanceKm} km` : 'Nearby',
+                  },
+                }
+              : {}),
+            ...(Array.isArray(raw.hospitals) && raw.hospitals.length > 0 ? { hospitalCards: raw.hospitals } : {}),
+          },
+        ]);
+      }}
+    />
 
     {/* AI History Modal */}
     <Modal visible={showHistoryModal} animationType="slide" transparent onRequestClose={() => setShowHistoryModal(false)}>

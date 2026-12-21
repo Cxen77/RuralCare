@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { Hospital, Phone, Banknote, MapPin } from 'lucide-react-native';
 import { Colors, Radii, Shadows, Spacing } from '../constants/theme';
 import { DoctorProfileData } from '../types';
 import { Avatar, Button, Card, Chip, Divider, ToggleRow } from '../components/ui';
@@ -157,9 +158,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <TouchableOpacity
             style={styles.editLocBtn}
             onPress={() => setLocationPickerVisible(true)}
-            activeOpacity={0.8}
+            activeOpacity={0.7}
           >
-            <MaterialIcons name="edit-location" size={15} color={Colors.primary} />
+            <MapPin size={14} color={Colors.primary} strokeWidth={1.85} />
             <Text style={styles.editLocBtnText}>Update Location</Text>
           </TouchableOpacity>
         </View>
@@ -186,24 +187,24 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         />
 
         <View style={styles.detailRow}>
-          <MaterialIcons name="local-hospital" size={18} color={Colors.secondary} />
+          <Hospital size={17} color="#64748B" strokeWidth={1.75} />
           <View style={{ flex: 1 }}>
             <Text style={styles.detailTitle}>{doctor.facility}</Text>
             <Text style={styles.detailSub}>{doctor.clinicAddress}</Text>
-            <Text style={{ fontSize: 11, color: Colors.onSurfaceVariant, marginTop: 2 }}>
+            <Text style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>
               {clinicCoordinates.latitude.toFixed(4)}° N, {clinicCoordinates.longitude.toFixed(4)}° E
             </Text>
           </View>
         </View>
         <View style={styles.detailRow}>
-          <MaterialIcons name="phone" size={18} color={Colors.secondary} />
+          <Phone size={16} color="#64748B" strokeWidth={1.75} />
           <View style={{ flex: 1 }}>
             <Text style={styles.detailTitle}>Contact Number</Text>
             <Text style={styles.detailSub}>{doctor.phone}</Text>
           </View>
         </View>
         <View style={styles.detailRow}>
-          <MaterialIcons name="payments" size={18} color={Colors.secondary} />
+          <Banknote size={17} color="#64748B" strokeWidth={1.75} />
           <View style={{ flex: 1 }}>
             <Text style={styles.detailTitle}>Consultation Fee</Text>
             <Text style={styles.detailSub}>
@@ -211,22 +212,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </Text>
           </View>
         </View>
-        <View style={styles.badgeRow}>
-          {doctor.ayushmanPaneled && (
-            <View style={styles.schemeBadge}>
-              <MaterialIcons name="verified" size={14} color="#16A34A" />
-              <Text style={styles.schemeText}>Ayushman PM-JAY</Text>
-            </View>
-          )}
-          {doctor.teleconsultation && (
-            <View style={[styles.schemeBadge, { backgroundColor: Colors.primaryLight }]}>
-              <MaterialIcons name="videocam" size={14} color={Colors.primary} />
-              <Text style={[styles.schemeText, { color: Colors.primaryDark }]}>Teleconsultation</Text>
-            </View>
-          )}
-          <View style={[styles.schemeBadge, { backgroundColor: Colors.surfaceContainerLow }]}>
-            <Text style={[styles.schemeText, { color: Colors.onSurfaceVariant }]}>Max {doctor.maxPatientsPerDay} patients/day</Text>
-          </View>
+        <View style={styles.facilityMetaLine}>
+          <Text style={styles.facilityMetaText}>
+            {[
+              doctor.ayushmanPaneled ? 'Ayushman PM-JAY' : null,
+              doctor.teleconsultation ? 'Teleconsultation' : null,
+              `Max ${doctor.maxPatientsPerDay} patients/day`,
+            ].filter(Boolean).join('  •  ')}
+          </Text>
         </View>
       </Card>
 
@@ -320,16 +313,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F0FDF4',
-    paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: Radii.sm,
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
   },
   editLocBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
     color: Colors.primary,
   },
   container: {
@@ -346,7 +334,6 @@ const styles = StyleSheet.create({
     borderRadius: Radii.lg,
     padding: Spacing.md,
     gap: 14,
-    ...Shadows.md,
   },
   profileRow: {
     flexDirection: 'row',
@@ -407,11 +394,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   sectionHeading: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.secondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: Colors.onSurface,
+    letterSpacing: -0.2,
   },
   detailRow: {
     flexDirection: 'row',
@@ -419,34 +405,26 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   detailTitle: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 13.5,
+    fontWeight: '600',
     color: Colors.onSurface,
   },
   detailSub: {
-    fontSize: 11,
-    color: Colors.onSurfaceVariant,
+    fontSize: 12,
+    color: '#64748B',
     marginTop: 1,
+    lineHeight: 17,
   },
-  badgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 4,
+  facilityMetaLine: {
+    paddingTop: 10,
+    marginTop: 2,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
   },
-  schemeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#F0FDF4',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: Radii.full,
-  },
-  schemeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#166534',
+  facilityMetaText: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: '#64748B',
   },
   langTitle: {
     fontSize: 12,
